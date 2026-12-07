@@ -1,6 +1,14 @@
 # Progress
 
-## M5: Full conversation pipeline (built, waiting for the two-person test, 2026-12-07)
+## M5: Full conversation pipeline (done, 2026-12-07)
+
+**Two-person test (done-when met):** Tomas and a second person held a real English↔Spanish
+conversation on the Xiaomi 11T: two conversations, 10 translated turns, one tap to switch
+language, and the mic turning off after 10 s of silence. Everything worked as intended. End
+of speech to translation heard (the `turn` log's estimate, which the demo showed is within
+±0.2 s of the measured value): **0.81–1.10 s, median ≈ 1.0 s**, under the 1.5 s target.
+Translation took 29–85 ms, the voice started in 168–349 ms, and finishing the text took
+95–258 ms.
 
 **What was done**
 - `ConversationPipeline` runs the conversation: listen to one person, translate, speak to
@@ -64,8 +72,8 @@ reports when playback actually reaches the first sample. The voice also uses 4 t
    waits. The phone speaks Spanish, and the mic turns to Spanish by itself. The other person
    answers in Spanish, and so on. Try tapping during playback, and staying silent until the
    timeout.
-4. **Done when** (still open): a real two-person English↔Spanish exchange works, with the
-   median under 1.5 s.
+4. **Done when:** a real two-person English↔Spanish exchange works, with the median under
+   1.5 s. Met; see the two-person test above.
 
 ## After M4: the mic turns itself off after silence (2026-12-07)
 
