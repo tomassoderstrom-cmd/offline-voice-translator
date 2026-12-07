@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
@@ -27,10 +29,14 @@ import app.voicetranslator.packs.Gender
 /** Voice choice now; text size and playback speed come in M6. */
 @Composable
 fun SettingsScreen() {
-    val settings = (LocalContext.current.applicationContext as TranslatorApp).settings
+    val app = LocalContext.current.applicationContext as TranslatorApp
+    val settings = app.settings
     val gender by settings.voiceGender.collectAsStateWithLifecycle()
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
 
         Text("Voice", style = MaterialTheme.typography.titleMedium)
@@ -50,6 +56,8 @@ fun SettingsScreen() {
                 }
             }
         }
+
+        VoiceTest(app.speaker, gender)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("Version ${BuildConfig.VERSION_NAME}")

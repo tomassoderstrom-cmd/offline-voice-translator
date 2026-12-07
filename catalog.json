@@ -4,7 +4,7 @@
     {
       "lang": "en",
       "name": "English",
-      "version": 1,
+      "version": 2,
       "components": {
         "asr": [
           {
@@ -30,6 +30,15 @@
             "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/resolve/572aaf4e2e0c603c3fc2a574d096e755a178faa1/tokens.txt",
             "sha256": "396dbeb5f4858875690716084f54e90d339679d0ba3e6b5b584f3d7589254d2d",
             "bytes": 6310
+          }
+        ],
+        "espeak": [
+          {
+            "name": "espeak-ng-data.zip",
+            "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.zip",
+            "sha256": "bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39",
+            "bytes": 9037020,
+            "unzip": true
           }
         ],
         "voice_ljspeech": [

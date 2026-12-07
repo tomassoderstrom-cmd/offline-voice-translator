@@ -87,6 +87,8 @@ class CatalogTest {
             .map { File(it, "catalog.json") }.first { it.exists() }
         val c = Catalog.parse(file.readText())
         assertFalse(c.pack(HUB_LANGUAGE)!!.isRemovable)
+        // Every voice needs the shared espeak data, which lives in the always-installed English pack.
+        assertTrue(c.pack(HUB_LANGUAGE)!!.components.getValue("espeak").single().unzip)
         assertTrue(c.pack("es")!!.components.keys.containsAll(listOf("asr", "mt_to_en", "mt_from_en")))
         // Every pack offers both voices (Settings has one Female / Male switch for all languages).
         for (pack in c.packs) {

@@ -194,6 +194,62 @@ class PackInstallerTest {
         assertTrue(File(packsDir, ".staging/es-v1/asr/encoder.onnx.part").exists())
     }
 
+    private fun zipOf(vararg entries: Pair<String, String>): ByteArray {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { zip ->
+            for ((name, text) in entries) {
+                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                if (!name.endsWith("/")) zip.write(text.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun englishWithZip(zip: ByteArray) = PackEntry(
+        lang = "en", name = "English", version = 1,
+        components = mapOf("espeak" to listOf(file("espeak-ng-data.zip", zip).copy(unzip = true))),
+    )
+
+    @Test
+    fun zipFilesAreUnpackedAndRemoved() {
+        val zip = zipOf("espeak-ng-data/" to "", "espeak-ng-data/es_dict" to "hola", "espeak-ng-data/voices/x" to "v")
+        installer().install(englishWithZip(zip))
+
+        assertEquals("hola", File(packsDir, "en/espeak/espeak-ng-data/es_dict").readText())
+        assertEquals("v", File(packsDir, "en/espeak/espeak-ng-data/voices/x").readText())
+        assertFalse(File(packsDir, "en/espeak/espeak-ng-data.zip").exists())
+    }
+
+    @Test
+    fun unpackedZipIsNotDownloadedAgainOnResume() {
+        val pack = englishWithZip(zipOf("espeak-ng-data/a" to "1"))
+        val withSecondFile = pack.copy(components = pack.components + ("asr" to listOf(file("tokens.txt", tokenBytes))))
+        failUrl = withSecondFile.components.getValue("asr")[0].url
+        failAfter = 1
+        runCatching { installer().install(withSecondFile) }
+
+        failUrl = null
+        requests.clear()
+        installer().install(withSecondFile)
+
+        assertEquals(listOf(withSecondFile.components.getValue("asr")[0].url), requests.map { it.first })
+        assertEquals("1", File(packsDir, "en/espeak/espeak-ng-data/a").readText())
+    }
+
+    @Test
+    fun zipEntryThatEscapesThePackIsRejected() {
+        val evil = zipOf("../../outside.txt" to "gotcha")
+        try {
+            installer().install(englishWithZip(evil))
+            fail("expected the zip to be rejected")
+        } catch (e: IOException) {
+            // expected
+        }
+        assertTrue(tmp.root.walk().none { it.name == "outside.txt" })
+        assertTrue(installed.read().isEmpty())
+    }
+
     @Test
     fun installedPackDescribesItself() {
         installer().install(spanish(version = 3))

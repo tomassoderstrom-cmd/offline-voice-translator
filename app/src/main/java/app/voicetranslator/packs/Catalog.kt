@@ -100,6 +100,8 @@ data class PackFile(
     val url: String,
     val sha256: String,
     val bytes: Long,
+    /** A zip archive to unpack into its component folder after the checksum passes. */
+    val unzip: Boolean = false,
 )
 
 const val HUB_LANGUAGE = "en"

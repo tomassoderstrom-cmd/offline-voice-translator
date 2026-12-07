@@ -58,7 +58,7 @@ sealed interface CatalogState {
 
 /** Front door for everything about language packs: catalog, installs and deletes. */
 class PackManager(context: Context) {
-    private val packsDir = File(context.filesDir, "packs")
+    val packsDir = File(context.filesDir, "packs")
     private val catalogFile = File(context.filesDir, "catalog.json")
     private val workManager = WorkManager.getInstance(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

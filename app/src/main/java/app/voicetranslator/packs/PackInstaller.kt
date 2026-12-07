@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.zip.ZipInputStream
 
 class NotEnoughStorageException(val neededBytes: Long, val freeBytes: Long) :
     IOException("Not enough storage: need $neededBytes bytes, $freeBytes free")
@@ -50,9 +51,14 @@ class PackInstaller(
             ?.forEach { it.deleteRecursively() }
 
         val files = pack.components.flatMap { (component, list) -> list.map { File(staging, component) to it } }
+        fun unpackedMarker(dir: File, f: PackFile) = File(dir, ".${f.name}.unpacked")
         fun doneBytes() = files.sumOf { (dir, f) ->
             val target = File(dir, f.name)
-            if (target.exists()) target.length() else File(dir, f.name + ".part").length()
+            when {
+                f.unzip && unpackedMarker(dir, f).exists() -> f.bytes
+                target.exists() -> target.length()
+                else -> File(dir, f.name + ".part").length()
+            }
         }
 
         val total = pack.totalBytes
@@ -67,18 +73,28 @@ class PackInstaller(
         for ((dir, f) in files) {
             dir.mkdirs()
             val target = File(dir, f.name)
-            if (target.exists() && target.length() == f.bytes) continue // checked before it was renamed
-            target.delete()
-            val part = File(dir, f.name + ".part")
-            download(f, part, isStopped) { delta ->
-                reported += delta
-                onProgress(reported, total)
+            val marker = unpackedMarker(dir, f)
+            if (f.unzip && marker.exists()) continue // unpacked on an earlier run
+            // A target of the right size was checked before it was renamed, so it is not fetched again.
+            if (!(target.exists() && target.length() == f.bytes)) {
+                target.delete()
+                val part = File(dir, f.name + ".part")
+                download(f, part, isStopped) { delta ->
+                    reported += delta
+                    onProgress(reported, total)
+                }
+                if (sha256(part) != f.sha256) {
+                    part.delete()
+                    throw ChecksumMismatchException(f.name)
+                }
+                if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
             }
-            if (sha256(part) != f.sha256) {
-                part.delete()
-                throw ChecksumMismatchException(f.name)
+            if (f.unzip) {
+                // If this is interrupted, the zip is still there and is unpacked again next time.
+                unzip(target, dir)
+                marker.createNewFile()
+                target.delete()
             }
-            if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
         }
 
         pack.writeTo(staging)
@@ -121,6 +137,26 @@ class PackInstaller(
         trashRoot.mkdirs()
         val dest = File(trashRoot, "${dir.name}-${System.nanoTime()}")
         if (!dir.renameTo(dest)) dir.deleteRecursively()
+    }
+
+    /** Unpacks [zip] into [dir], refusing any entry that would land outside [dir] ("zip slip"). */
+    private fun unzip(zip: File, dir: File) {
+        val root = dir.canonicalFile
+        ZipInputStream(zip.inputStream().buffered()).use { input ->
+            while (true) {
+                val entry = input.nextEntry ?: break
+                val out = File(root, entry.name).canonicalFile
+                if (!out.path.startsWith(root.path + File.separator)) {
+                    throw IOException("zip entry ${entry.name} points outside the pack")
+                }
+                if (entry.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    out.outputStream().use { input.copyTo(it) }
+                }
+            }
+        }
     }
 
     private fun download(f: PackFile, part: File, isStopped: () -> Boolean, onBytes: (Long) -> Unit) {

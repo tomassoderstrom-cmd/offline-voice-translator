@@ -14,3 +14,6 @@ captures/
 *.intgemm*
 *.spm
 *.tar.bz2
+
+# Downloaded by app/build.gradle.kts and checked against its sha256
+app/libs/

@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -37,7 +40,28 @@ android {
     }
 }
 
+// sherpa-onnx (speech recognition and Piper TTS) is not on Maven Central. Rather than commit a
+// 50 MB binary, the build downloads the release AAR once and checks its sha256 (docs/models.md).
+// Pinned to 1.13.8: 2.x removed espeak-ng, which the Spanish Piper voice needs.
+val sherpaAar: File = file("libs/sherpa-onnx-1.13.8.aar").also { aar ->
+    if (aar.exists()) return@also
+    val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar"
+    val expected = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+    logger.lifecycle("Downloading $url")
+    aar.parentFile.mkdirs()
+    val tmp = File(aar.path + ".tmp")
+    URI(url).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+    val actual = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes())
+        .joinToString("") { "%02x".format(it) }
+    if (actual != expected) {
+        tmp.delete()
+        throw GradleException("sherpa-onnx AAR checksum mismatch: $actual")
+    }
+    tmp.renameTo(aar)
+}
+
 dependencies {
+    implementation(files(sherpaAar))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
