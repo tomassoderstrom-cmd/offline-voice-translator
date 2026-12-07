@@ -1,5 +1,46 @@
 # Progress
 
+## M2: Text-to-speech (done pending a listening check, 2026-12-07)
+
+**What was done**
+- sherpa-onnx 1.13.8 added. The build downloads the AAR once into `app/libs/` and checks its sha256.
+- `espeak-ng-data` (pronunciation rules for all Piper voices) is a zip in the English pack, now
+  version 2. The installer unpacks zips after the checksum passes and rejects entries that
+  would land outside the pack.
+- `VoiceFiles` finds the model, tokens, speaker number and espeak data for a language and
+  gender. `Speaker` keeps the last model loaded, synthesizes on one dedicated thread, and streams
+  audio to `AudioPlayer` sentence by sentence. Timings are logged under `PIPE`.
+- Settings has "Try the voice": editable English and Spanish sentences with Speak and Stop.
+- 29 unit tests pass.
+
+**Bug found on the phone and fixed:** the app aborted on the first Speak. sherpa-onnx's native
+code calls the audio callback by its exact signature (`invoke(float[]) -> Integer`), but
+Kotlin 2 compiles lambdas to a class that only has `invoke(Object)`. The callback is now a
+small named class with the exact method (`SherpaTtsEngine.AudioCallback`).
+
+**Tested on the Xiaomi 11T** (English updated to v2, Spanish reinstalled; downloads had several
+network timeouts that retried and resumed on their own)
+
+| Voice | Model load | First audio after load | Speech length |
+|---|---:|---:|---:|
+| English female (`ljspeech`) | 1.3 s | 229 ms | 3.4 s |
+| Spanish female (`sharvard` F) | 1.0 s | 138 ms | 2.6 s |
+| English male (`norman`) | 1.7 s | 219 ms | 3.1 s |
+| Spanish male (`sharvard` M) | 1.3 s | 134 ms | 2.5 s |
+
+Synthesis keeps pace with playback because writing to the audio buffer blocks, so "synth" time
+in the log is close to the speech length and is not a measure of raw speed.
+
+**Not yet checked:** a person listening that each voice sounds right and is the right gender.
+
+**Notes for later milestones**
+- Loading a voice takes 1-1.8 s, and switching language reloads it. M5 must keep one voice per
+  active language loaded, or every turn in a conversation pays this cost.
+- An update re-downloads the whole pack (English v1 to v2 fetched all 207 MB, not just the
+  9 MB espeak zip). Reusing files whose sha256 did not change would fix it.
+- APK size: arm64 native libraries are 32 MB, x86_64 36 MB. An arm64-only build is about 73 MB
+  before translate-kit is added in M3, close to the 80 MB target. Release builds should be arm64 only.
+
 ## Voice choice (added before M2, 2026-12-07)
 
 - Every pack now has a female and a male voice. English: `ljspeech` (female) and `norman`

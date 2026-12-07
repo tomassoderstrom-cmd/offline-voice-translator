@@ -28,9 +28,18 @@ class SherpaTtsEngine(files: VoiceFiles, numThreads: Int = 2) : TtsEngine {
     override val sampleRate: Int = tts.sampleRate()
 
     override fun synthesize(text: String, speaker: Int, speed: Float, onAudio: (FloatArray) -> Boolean) {
-        // The callback's Int result tells sherpa-onnx whether to continue (1) or stop (0).
-        tts.generateWithCallback(text, speaker, speed) { samples -> if (onAudio(samples)) 1 else 0 }
+        tts.generateWithCallback(text, speaker, speed, AudioCallback(onAudio))
     }
 
     override fun close() = tts.release()
+
+    /**
+     * sherpa-onnx's native code looks up the callback method by its exact signature,
+     * `invoke(float[]) -> Integer`. A plain Kotlin lambda only has the generic
+     * `invoke(Object)`, so the lookup fails and the app aborts. This named class has the
+     * exact method. The Int result tells sherpa-onnx to continue (1) or stop (0).
+     */
+    private class AudioCallback(private val onAudio: (FloatArray) -> Boolean) : (FloatArray) -> Int {
+        override fun invoke(samples: FloatArray): Int = if (onAudio(samples)) 1 else 0
+    }
 }
