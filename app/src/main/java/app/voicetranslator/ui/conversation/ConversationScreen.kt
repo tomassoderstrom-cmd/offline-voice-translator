@@ -75,6 +75,8 @@ import kotlinx.coroutines.withContext
 /** What each half says, in that person's own language. */
 private class SideText(
     val speak: String,
+    /** The Speak button while this person talks: translate now, without waiting for a pause. */
+    val translate: String,
     val listening: String,
     val othersTurn: String,
     val translating: String,
@@ -89,24 +91,24 @@ private class SideText(
 
 private val sideTexts = mapOf(
     "en" to SideText(
-        speak = "Speak", listening = "Listening… speak English",
+        speak = "Speak", translate = "Translate", listening = "Listening… speak English",
         othersTurn = "The other person is speaking", translating = "Translating…", speaking = "Playing the translation",
         loading = "Getting ready…", idle = "Tap Speak to start",
         howTo = { other ->
             "Lay the phone between you, with the upside-down half facing the other person.\n\n" +
                 "1. Tap Speak and talk.\n" +
-                "2. Pause, and the phone says it in $other.\n" +
+                "2. Pause, or tap Translate, and the phone says it in $other.\n" +
                 "3. The other person answers. No need to tap: the phone listens to them next."
         },
         names = mapOf("en" to "English", "es" to "Spanish"),
     ),
     "es" to SideText(
-        speak = "Hablar", listening = "Escuchando… habla en español",
+        speak = "Hablar", translate = "Traducir", listening = "Escuchando… habla en español",
         othersTurn = "La otra persona está hablando", translating = "Traduciendo…", speaking = "Reproduciendo la traducción",
         loading = "Preparando…", idle = "Toca Hablar para empezar",
         howTo = { other ->
             "1. Toca Hablar y habla.\n" +
-                "2. Haz una pausa y el teléfono lo dirá en $other.\n" +
+                "2. Haz una pausa, o toca Traducir, y el teléfono lo dirá en $other.\n" +
                 "3. La otra persona responde. No hace falta tocar: el teléfono la escucha a continuación."
         },
         names = mapOf("en" to "inglés", "es" to "español"),
@@ -376,7 +378,15 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
-            ) { Text(if (listening) "●" else text.speak, maxLines = 1) }
+            ) {
+                val label = when {
+                    // Words are coming in: pressing now translates them without waiting for a pause.
+                    listening && state.partial.isNotBlank() -> text.translate
+                    listening -> "●"
+                    else -> text.speak
+                }
+                Text(label, maxLines = 1)
+            }
         }
     }
 }

@@ -94,6 +94,8 @@ class ConversationPipeline(
     private val requestedSide = MutableStateFlow<Side?>(null)
 
     @Volatile private var muted = false
+    /** The running conversation's mic audio, so the speaker's button can mark the end of a sentence. */
+    @Volatile private var currentMic: Channel<FloatArray>? = null
     @Volatile private var unmuteAtNanos = 0L
 
     fun lang(side: Side) = languages.getValue(side)
@@ -104,9 +106,13 @@ class ConversationPipeline(
      */
     fun tap(side: Side, audio: (() -> Flow<FloatArray>)? = null) {
         if (job?.isActive == true) {
-            // Tapping the side that is already listening changes nothing (and keeps their words).
             val now = _state.value
-            if (now.phase == Phase.LISTENING && now.listeningTo == side) return
+            if (now.phase == Phase.LISTENING && now.listeningTo == side) {
+                // The speaker's own button while they talk: translate what they said now, without
+                // waiting for a pause. Before they have said anything, it changes nothing.
+                if (now.partial.isNotBlank()) currentMic?.trySend(Listener.END_OF_SENTENCE)
+                return
+            }
             requestedSide.value = side
             return
         }
@@ -176,7 +182,7 @@ class ConversationPipeline(
 
     private sealed interface Outcome {
         /** [side] is whose language the sentence was heard in. */
-        data class Said(val side: Side, val text: String, val finishMillis: Long) : Outcome
+        data class Said(val side: Side, val text: String, val finishMillis: Long, val byButton: Boolean = false) : Outcome
         data class Switched(val side: Side) : Outcome
         data object TimedOut : Outcome
         data object MicEnded : Outcome
@@ -187,6 +193,7 @@ class ConversationPipeline(
         // One mic for the whole conversation. A small buffer, oldest dropped, so a slow moment
         // never builds up a backlog.
         val mic = Channel<FloatArray>(capacity = 50, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        currentMic = mic
         val micJob = launch {
             source().collect { chunk ->
                 if (!muted && clock() >= unmuteAtNanos) mic.trySend(chunk)
@@ -218,6 +225,7 @@ class ConversationPipeline(
                 }
             }
         } finally {
+            currentMic = null
             micJob.cancel()
         }
     }
@@ -253,7 +261,7 @@ class ConversationPipeline(
                         }
                     }
                     is Heard.Final -> {
-                        result = Outcome.Said(speaker, heard.text, heard.finishMillis)
+                        result = Outcome.Said(speaker, heard.text, heard.finishMillis, heard.byButton)
                         liveJob?.cancel()
                         throw StopListening()
                     }
@@ -328,12 +336,14 @@ class ConversationPipeline(
         if (tFirstAudio != 0L) {
             val mt = (tTranslated - tFinal) / 1_000_000
             val tts = (tFirstAudio - tTranslated) / 1_000_000
-            val pauseMs = Math.round(pauseSeconds() * 1000.0)
+            // With the button there is no pause to wait for.
+            val pauseMs = if (said.byButton) 0 else Math.round(pauseSeconds() * 1000.0)
             // From the end of speech: the VAD's pause, finishing the text, translating, first audio.
             val total = pauseMs + said.finishMillis + mt + tts
             log(
                 "turn $from->$to chars=${said.text.length} pause=${pauseMs}ms finish=${said.finishMillis}ms " +
-                    "mt=${mt}ms ttsStart=${tts}ms endOfSpeechToAudio=${total}ms audibleAt=${tFirstAudio / 1_000_000}",
+                    "mt=${mt}ms ttsStart=${tts}ms endOfSpeechToAudio=${total}ms audibleAt=${tFirstAudio / 1_000_000}" +
+                    if (said.byButton) " byButton=true" else "",
             )
         }
         return if (spoken is Outcome.Switched) spoken.side else side.other

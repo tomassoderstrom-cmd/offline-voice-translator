@@ -23,6 +23,9 @@ sealed interface Heard {
     data class Final(val text: String) : Heard {
         /** How long making the text final took after the pause was heard (for timing; not part of equality). */
         var finishMillis: Long = 0
+
+        /** The speaker pressed their button instead of pausing (not part of equality). */
+        var byButton: Boolean = false
     }
 
     /** Nobody spoke for the silence timeout, so listening stopped (the flow ends after this). */
@@ -189,11 +192,12 @@ class Listener(
                     val finishNanos = clock() - t
                     if (final.isNotEmpty()) {
                         if (final != text) emit(Heard.Partial(final))
+                        val button = reason == "button"
                         log(
                             "asr final lang=$current reason=$reason chars=${final.length} audio=${audioNanos / 1_000_000}ms " +
                                 "decode=${(decodeNanos + finishNanos) / 1_000_000}ms finish=${finishNanos / 1_000_000}ms",
                         )
-                        emit(Heard.Final(final).also { it.finishMillis = finishNanos / 1_000_000 })
+                        emit(Heard.Final(final).also { it.finishMillis = finishNanos / 1_000_000; it.byButton = button })
                     }
                     resetUtterance(more)
                 }
@@ -210,6 +214,12 @@ class Listener(
 
                 // takeWhile stops the audio (and so the mic) on the chunk after the timeout.
                 audio.takeWhile { !timedOut }.collect { chunk ->
+                    if (chunk === END_OF_SENTENCE) {
+                        // The speaker pressed their button: the sentence is finished now. The VAD still
+                        // thinks speech is going on; its pause, when it comes, finds nothing left to finish.
+                        finishUtterance("button", more = true)
+                        return@collect
+                    }
                     val t = clock()
                     val paused = pauses.accept(chunk)
                     val speaking = pauses.hearingSpeech
@@ -304,6 +314,12 @@ class Listener(
          * one 100 ms mic chunk plus margin, so the first sound of a word is not cut off.
          */
         const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 6 / 10
+
+        /**
+         * Put into the audio by the conversation when the speaker presses their button to have
+         * the sentence translated now, without waiting for a pause. Recognized by identity.
+         */
+        val END_OF_SENTENCE = FloatArray(0)
 
         /**
          * The language is checked after this much speech and again each time this much more has

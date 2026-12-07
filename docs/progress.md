@@ -1,5 +1,18 @@
 # Progress
 
+## After M7: Translate button (2026-12-07)
+
+**What was done:** while someone talks, their Speak button reads *Translate* (*Traducir*).
+Pressing it ends the sentence at once, without waiting for the pause. The conversation puts
+an end-of-sentence marker into the mic audio (`Listener.END_OF_SENTENCE`); the listener
+finishes the sentence when it reaches it, exactly as after a pause. Before any words appear,
+the button does nothing (as before). The pause still works as well.
+
+**Measured on the phone (demo):** pressed after 2.7 s of English; the translation was heard
+1.23 s after the press (`reason=button`, `byButton=true` in the PIPE log).
+
+**How to test:** tap Speak, say a sentence, then tap Translate right away instead of pausing.
+
 ## M7: Automatic language detection (done, 2026-12-07)
 
 **Two-person test (done-when met):** Tomas ran it: "It works!" From the part of the test the

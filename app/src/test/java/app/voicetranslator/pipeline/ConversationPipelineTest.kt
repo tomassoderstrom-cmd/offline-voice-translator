@@ -38,7 +38,7 @@ class ConversationPipelineTest {
             detects += detectAmong
             val words = mutableListOf<String>()
             audio.transformWhile { chunk ->
-                val code = chunk[0].toInt()
+                val code = chunk.firstOrNull()?.toInt() ?: 0
                 received += lang to code
                 if (code > 0) {
                     words += "w$code"
@@ -46,6 +46,10 @@ class ConversationPipelineTest {
                 }
                 if (code == -1 && words.isNotEmpty()) {
                     emit(Heard.Final(words.joinToString(" ")).also { it.finishMillis = 100 })
+                    words.clear()
+                }
+                if (chunk.isEmpty() && words.isNotEmpty()) { // the speaker's button
+                    emit(Heard.Final(words.joinToString(" ")).also { it.finishMillis = 100; it.byButton = true })
                     words.clear()
                 }
                 if (code == -9) emit(Heard.SilenceTimeout(silenceTimeoutSeconds))
@@ -248,23 +252,6 @@ class ConversationPipelineTest {
     }
 
     @Test
-    fun `tapping the side that is already listening keeps their words`() = runTest {
-        val rig = Rig(this)
-        rig.pipeline.tap(Side.NEAR)
-        runCurrent()
-        rig.say(1)
-        runCurrent()
-        rig.pipeline.tap(Side.NEAR)
-        runCurrent()
-        rig.say(2, -1)
-        runCurrent()
-        advanceTimeBy(60)
-        runCurrent()
-        assertEquals("w1 w2", rig.state.turns.single().original)
-        assertEquals(listOf("en"), rig.input.listens)
-    }
-
-    @Test
     fun `tapping during playback stops the speech and listens to whoever tapped`() = runTest {
         val rig = Rig(this)
         rig.pipeline.tap(Side.NEAR)
@@ -372,6 +359,38 @@ class ConversationPipelineTest {
 
         rig.pipeline.clearHistory()
         assertTrue(rig.state.turns.isEmpty())
+    }
+
+    // ---- The speaker ends the sentence with their button ----
+
+    @Test
+    fun `tapping your own side while talking translates at once`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, 2)
+        runCurrent()
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals(listOf(Turn(Side.NEAR, "w1 w2", "es:w1 w2")), rig.state.turns)
+        advanceTimeBy(1000)
+        runCurrent()
+        val turn = rig.logs.single { it.startsWith("turn ") }
+        assertTrue(turn, turn.contains("pause=0ms") && turn.contains("byButton=true"))
+    }
+
+    @Test
+    fun `tapping your own side before saying anything changes nothing`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals(listOf("en"), rig.input.listens)
+        assertTrue(rig.input.received.isEmpty())
     }
 
     // ---- Automatic language detection (M7) ----

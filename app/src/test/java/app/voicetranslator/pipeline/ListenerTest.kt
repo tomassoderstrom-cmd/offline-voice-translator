@@ -123,9 +123,18 @@ class ListenerTest {
         log = { logs += it },
     )
 
-    /** 100 ms chunks, like the mic, so silence time is realistic. The first sample is the code. */
-    private fun audio(vararg codes: Int) =
-        flowOf(*codes.map { FloatArray(1_600).apply { this[0] = it.toFloat() } }.toTypedArray())
+    /**
+     * 100 ms chunks, like the mic, so silence time is realistic. The first sample is the code.
+     * [END] stands for the speaker pressing their button to translate now.
+     */
+    private fun audio(vararg codes: Int) = flowOf(
+        *codes.map { if (it == END) Listener.END_OF_SENTENCE else FloatArray(1_600).apply { this[0] = it.toFloat() } }
+            .toTypedArray(),
+    )
+
+    private companion object {
+        const val END = -100
+    }
 
     private fun silence(seconds: Int) = IntArray(seconds * 10)
 
@@ -311,6 +320,31 @@ class ListenerTest {
         // Noise 1 s before speech is outside the 0.6 s kept, so it is not heard.
         val heard = listener(testScheduler).listen("en", audio(-3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, -1)).toList()
         assertEquals(Heard.Final("w1"), heard.filterIsInstance<Heard.Final>().single())
+    }
+
+    // ---- The speaker ends the sentence with a button ----
+
+    @Test
+    fun theButtonMakesTheSentenceFinalWithoutWaitingForAPause() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(1, -2, END, 3, -1)).toList()
+        assertEquals(listOf(Heard.Final("w1 late"), Heard.Final("w3")), heard.filterIsInstance<Heard.Final>())
+        assertTrue(heard.filterIsInstance<Heard.Final>().first().byButton)
+        assertTrue(logs.any { it.startsWith("asr final lang=en reason=button") })
+    }
+
+    @Test
+    fun theButtonWithNothingSaidDoesNothing() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(0, END, 0)).toList()
+        assertTrue(heard.isEmpty())
+    }
+
+    @Test
+    fun aPauseRightAfterTheButtonDoesNotRepeatTheSentence() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(1, END, -1)).toList()
+        assertEquals(listOf(Heard.Final("w1")), heard.filterIsInstance<Heard.Final>())
     }
 
     // ---- Automatic language detection (M7) ----
