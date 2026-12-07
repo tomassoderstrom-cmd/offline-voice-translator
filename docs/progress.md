@@ -12,6 +12,8 @@
 - License note: `sharvard`, like every ready-made Spanish voice, was fine-tuned from `lessac`
   (research-only data). Accepted for now; details in `docs/models.md`.
 - Not yet heard: the voices are first played in M2. Check there that "female" and "male" sound right.
+- Tested on the Xiaomi 11T: the English pack (198 MB, first English install) installed with
+  both voices and `pack.json`. Choosing Male survived an app restart (saved value checked).
 
 ## M1: Skeleton and pack manager (done, 2026-12-07)
 
