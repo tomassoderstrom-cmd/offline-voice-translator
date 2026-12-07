@@ -32,6 +32,8 @@ exact text). With the real mic in a quiet room for 10 s, nothing appeared, the r
 not run at all, and the mic turned off on time. 63 unit tests pass (4 new: noise alone, noise
 between sentences, a word's soft start kept, older noise dropped).
 
+Tomas confirmed it on the phone: no invented text during silence.
+
 Limit: noise in the 0.6 s right before someone speaks is heard together with the first word,
 and noise the VAD itself takes for speech (e.g. a cough close to the mic) can still produce a
 word. If that shows up in practice, raise the VAD threshold (0.5) in `SileroPauseDetector`.
