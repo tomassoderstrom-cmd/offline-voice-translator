@@ -1,5 +1,47 @@
 # Progress
 
+## M3: Translation (done, 2026-12-07)
+
+**What was done**
+- translate-kit 0.5.1 added (the prebuilt Bergamot library chosen in M0). It adds 6.8 MB of
+  native code for arm64.
+- `TranslationFiles.route` works out which models a direction needs. Models only go to and from
+  English, so Spanish → English is one step; a later pair like French → Spanish would be two
+  (fr→en, then en→es). It finds the files by name pattern (`model.*.bin`, `vocab.*.spm`,
+  `lex.*.bin`) in `es/mt_to_en` and `es/mt_from_en`.
+- `Translator` runs on its own thread and keeps every model it has used loaded (about 40 MB
+  each), so switching direction in a conversation costs nothing. A model from an older pack
+  version is closed and reloaded. Timings are logged under `PIPE`
+  (`mt es->en chars= steps= load= translate=`).
+- `VoiceUnavailableException` became `PackUnavailableException`, shared by speech and translation.
+- The Conversation tab, still a placeholder until M5, has "Try translation": a text field and
+  English → Español / Español → English buttons. It shows the result and how long it took.
+- 39 unit tests pass (10 new: routes, missing or outdated packs, two-step chaining, both
+  directions staying loaded, reload after a pack update, unloading).
+
+**Tested on the Xiaomi 11T** (times from the `PIPE` log, model already loaded)
+
+| Direction | Sentences | Fastest | Slowest | Target |
+|---|---|---:|---:|---:|
+| English → Spanish | 4 sentences, 25-74 chars, 9 runs | 30 ms | 98 ms | 300 ms |
+| Spanish → English | 3 sentences, 18-76 chars, 9 runs | 26 ms | 121 ms | 300 ms |
+
+- First use of each direction loads the model: 130 ms (en→es) and 248 ms (es→en). The very first
+  Spanish sentence then took 295 ms, so the first translation after starting the app took about
+  0.5 s in total. M5 can load both models when a conversation opens to hide this.
+- Example: "Could you tell me how much this costs and whether you accept credit cards?" became
+  "¿Podría decirme cuánto cuesta esto y si acepta tarjetas de crédito?".
+- One mistranslation: "Quiero comprar un billete para el tren de las ocho." became "I want to buy
+  a ticket for the eight-year train." (should be "eight o'clock train"). This is the model's own
+  quality, not a bug in the app.
+- Not tested on the phone: the "Install Español in Languages first" message (would need deleting
+  the 306 MB pack). The unit tests cover it, and it uses the same code path as the voice test.
+
+**How to test**
+1. Install English and Español in Languages.
+2. Conversation tab: press "English → Español", then type Spanish and press "Español → English".
+3. `adb logcat -s PIPE` shows `mt loaded` once per direction, then `translate=` for each sentence.
+
 ## M2: Text-to-speech (done, 2026-12-07)
 
 **What was done**

@@ -91,8 +91,8 @@ class VoiceFilesTest {
         try {
             resolve("es", Gender.FEMALE)
             fail("expected an error")
-        } catch (e: VoiceUnavailableException) {
-            assertEquals(VoiceUnavailableException.Reason.PACK_NOT_INSTALLED, e.reason)
+        } catch (e: PackUnavailableException) {
+            assertEquals(PackUnavailableException.Reason.PACK_NOT_INSTALLED, e.reason)
             assertEquals("es", e.lang)
         }
     }
@@ -103,8 +103,8 @@ class VoiceFilesTest {
         try {
             resolve("es", Gender.FEMALE)
             fail("expected an error")
-        } catch (e: VoiceUnavailableException) {
-            assertEquals(VoiceUnavailableException.Reason.PACK_NOT_INSTALLED, e.reason)
+        } catch (e: PackUnavailableException) {
+            assertEquals(PackUnavailableException.Reason.PACK_NOT_INSTALLED, e.reason)
             assertEquals("en", e.lang)
         }
     }
@@ -116,8 +116,8 @@ class VoiceFilesTest {
         try {
             resolve("es", Gender.MALE)
             fail("expected an error")
-        } catch (e: VoiceUnavailableException) {
-            assertEquals(VoiceUnavailableException.Reason.PACK_OUTDATED, e.reason)
+        } catch (e: PackUnavailableException) {
+            assertEquals(PackUnavailableException.Reason.PACK_OUTDATED, e.reason)
         }
     }
 }

@@ -36,7 +36,7 @@ class Speaker(
 
     /**
      * Speaks [text] and returns when playback has finished. Cancelling the calling coroutine stops
-     * speech. Throws [VoiceUnavailableException] if the needed packs are not installed.
+     * speech. Throws [PackUnavailableException] if the needed packs are not installed.
      */
     suspend fun speak(text: String, lang: String, gender: Gender, speed: Float = 1f) = mutex.withLock {
         withContext(ttsThread) {

@@ -62,6 +62,8 @@ val sherpaAar: File = file("libs/sherpa-onnx-1.13.8.aar").also { aar ->
 
 dependencies {
     implementation(files(sherpaAar))
+    // Bergamot translation, prebuilt (approved in M0, docs/models.md).
+    implementation(libs.translatekit)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

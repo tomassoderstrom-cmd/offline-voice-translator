@@ -4,28 +4,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.voicetranslator.TranslatorApp
 
-/** Placeholder until M5 builds the split-screen conversation. */
+/** Placeholder until M5 builds the split-screen conversation; holds the M3 translation test for now. */
 @Composable
 fun ConversationScreen(onOpenLanguages: () -> Unit) {
+    val app = LocalContext.current.applicationContext as TranslatorApp
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Conversation", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Install English and Spanish to get ready. The conversation screen arrives in a later version.",
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onOpenLanguages) { Text("Open Languages") }
+        Text("Conversation", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
+        Text("Spoken conversation arrives in a later version. Until then you can try translating typed text.")
+        OutlinedButton(onClick = onOpenLanguages) { Text("Open Languages") }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        TranslateTest(app.translator)
     }
 }

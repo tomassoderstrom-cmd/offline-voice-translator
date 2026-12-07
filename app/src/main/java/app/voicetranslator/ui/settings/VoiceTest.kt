@@ -19,7 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.voicetranslator.packs.Gender
 import app.voicetranslator.pipeline.Speaker
-import app.voicetranslator.pipeline.VoiceUnavailableException
+import app.voicetranslator.pipeline.PackUnavailableException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -47,11 +47,11 @@ fun VoiceTest(speaker: Speaker, gender: Gender) {
         job = scope.launch {
             try {
                 speaker.speak(texts.getValue(sample.lang), sample.lang, gender)
-            } catch (e: VoiceUnavailableException) {
+            } catch (e: PackUnavailableException) {
                 message = when (e.reason) {
-                    VoiceUnavailableException.Reason.PACK_NOT_INSTALLED ->
+                    PackUnavailableException.Reason.PACK_NOT_INSTALLED ->
                         "Install ${if (e.lang == "en") "English" else "Español"} in Languages first."
-                    VoiceUnavailableException.Reason.PACK_OUTDATED ->
+                    PackUnavailableException.Reason.PACK_OUTDATED ->
                         "Update ${if (e.lang == "en") "English" else "Español"} in Languages first."
                 }
             } catch (e: CancellationException) {
