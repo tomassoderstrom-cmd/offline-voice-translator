@@ -1,0 +1,307 @@
+package app.voicetranslator.pipeline
+
+import android.util.Log
+import app.voicetranslator.audio.MicUnavailableException
+import app.voicetranslator.packs.Gender
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+
+/** The two people at the table. NEAR holds the phone (bottom half); FAR sits opposite (top half, upside down). */
+enum class Side {
+    NEAR, FAR;
+
+    val other: Side get() = if (this == NEAR) FAR else NEAR
+}
+
+/** One finished exchange: what [side] said, and its translation for the other person. */
+data class Turn(val side: Side, val original: String, val translation: String)
+
+enum class Phase { OFF, LOADING, LISTENING, TRANSLATING, SPEAKING }
+
+/** Something the people at the table should know, shown until the next start. */
+sealed interface Notice {
+    data class MicTimedOut(val seconds: Int) : Notice
+    data class PackMissing(val lang: String, val outdated: Boolean) : Notice
+    data class MicProblem(val detail: String) : Notice
+    data class Failed(val detail: String) : Notice
+}
+
+data class ConversationState(
+    val phase: Phase = Phase.OFF,
+    /** Whose language the mic is listening for. */
+    val listeningTo: Side? = null,
+    val turns: List<Turn> = emptyList(),
+    /** The current speaker's words so far (live caption). */
+    val partial: String = "",
+    /** A translation of [partial], refreshed about twice a second (live translated caption). */
+    val partialTranslation: String = "",
+    val notice: Notice? = null,
+)
+
+/**
+ * Runs a conversation: listen to one person, translate, speak the translation to the other, then
+ * listen to the other person (PLAN.md decision 2). The mic stays on between turns, but its audio
+ * is dropped while a translation plays and briefly after, so the app does not hear itself
+ * (decision 3). Tapping a side switches to that person at any time, cancelling what is going on.
+ * The mic turns off after the silence timeout.
+ */
+class ConversationPipeline(
+    private val languages: Map<Side, String>,
+    private val input: SpeechInput,
+    private val translator: TextTranslator,
+    private val output: SpeechOutput,
+    private val audioSource: () -> Flow<FloatArray>,
+    private val gender: () -> Gender,
+    private val silenceTimeoutSeconds: () -> Int,
+    private val scope: CoroutineScope,
+    private val clock: () -> Long = System::nanoTime,
+    private val log: (String) -> Unit = { Log.i("PIPE", it) },
+    /** Room echo of the translation can still reach the mic just after playback ends. */
+    private val echoGuardMillis: Long = 300,
+    private val liveTranslationMillis: Long = 500,
+) {
+    private val _state = MutableStateFlow(ConversationState())
+    val state: StateFlow<ConversationState> = _state
+
+    private var job: Job? = null
+    private val requestedSide = MutableStateFlow<Side?>(null)
+
+    @Volatile private var muted = false
+    @Volatile private var unmuteAtNanos = 0L
+
+    fun lang(side: Side) = languages.getValue(side)
+
+    /**
+     * Starts listening to [side], or switches to them if a conversation is running. [audio]
+     * replaces the mic for a new conversation (the debug demo feeds recorded speech this way).
+     */
+    fun tap(side: Side, audio: (() -> Flow<FloatArray>)? = null) {
+        if (job?.isActive == true) {
+            // Tapping the side that is already listening changes nothing (and keeps their words).
+            val now = _state.value
+            if (now.phase == Phase.LISTENING && now.listeningTo == side) return
+            requestedSide.value = side
+            return
+        }
+        requestedSide.value = null
+        _state.update { it.copy(notice = null) }
+        job = scope.launch { runConversation(side, audio ?: audioSource) }
+    }
+
+    val isRunning: Boolean get() = job?.isActive == true
+
+    /** Turns the mic off and stops any speech. The history stays. */
+    fun stop() {
+        job?.cancel()
+    }
+
+    fun clearHistory() = _state.update { it.copy(turns = emptyList()) }
+
+    private suspend fun runConversation(first: Side, source: () -> Flow<FloatArray>) {
+        try {
+            _state.update { it.copy(phase = Phase.LOADING, listeningTo = first) }
+            preloadAll()
+            converse(first, source)
+        } catch (e: PackUnavailableException) {
+            notice(Notice.PackMissing(e.lang, e.reason == PackUnavailableException.Reason.PACK_OUTDATED))
+        } catch (e: MicUnavailableException) {
+            notice(Notice.MicProblem(e.message ?: "unknown"))
+        } catch (e: SecurityException) {
+            notice(Notice.MicProblem("no permission"))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log("conversation failed: ${e.stackTraceToString()}")
+            notice(Notice.Failed(e.message ?: e.toString()))
+        } finally {
+            muted = false
+            _state.update { it.copy(phase = Phase.OFF, listeningTo = null, partial = "", partialTranslation = "") }
+        }
+    }
+
+    /** Loading takes seconds the first time (M2-M4 measurements), so do it all before listening. */
+    private suspend fun preloadAll() {
+        val t = clock()
+        val near = lang(Side.NEAR)
+        val far = lang(Side.FAR)
+        for (l in listOf(near, far)) input.preload(l)
+        translator.preload(near, far)
+        translator.preload(far, near)
+        for (l in listOf(near, far)) output.preload(l, gender())
+        log("conversation loaded $near+$far in ${(clock() - t) / 1_000_000}ms")
+    }
+
+    private sealed interface Outcome {
+        data class Said(val text: String, val finishMillis: Long) : Outcome
+        data class Switched(val side: Side) : Outcome
+        data object TimedOut : Outcome
+        data object MicEnded : Outcome
+        data class Done<T>(val value: T) : Outcome
+    }
+
+    private suspend fun converse(first: Side, source: () -> Flow<FloatArray>) = coroutineScope {
+        // One mic for the whole conversation. A small buffer, oldest dropped, so a slow moment
+        // never builds up a backlog.
+        val mic = Channel<FloatArray>(capacity = 50, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        val micJob = launch {
+            source().collect { chunk ->
+                if (!muted && clock() >= unmuteAtNanos) mic.trySend(chunk)
+            }
+            mic.close()
+        }
+        var side = first
+        try {
+            while (isActive) {
+                // Audio from before this turn (e.g. the end of the last one) is not for this listener.
+                while (mic.tryReceive().isSuccess) Unit
+                _state.update { it.copy(phase = Phase.LISTENING, listeningTo = side, partial = "", partialTranslation = "") }
+
+                when (val heard = orSwitch { listenTurn(side, mic) }) {
+                    is Outcome.Switched -> side = heard.side
+                    Outcome.TimedOut -> { notice(Notice.MicTimedOut(silenceTimeoutSeconds())); break }
+                    Outcome.MicEnded -> break
+                    is Outcome.Said -> {
+                        val next = translateAndSpeak(side, heard)
+                        side = next
+                    }
+                    is Outcome.Done<*> -> error("unexpected")
+                }
+            }
+        } finally {
+            micJob.cancel()
+        }
+    }
+
+    /** Listens to [side] until they finish a sentence, the mic times out, or the mic ends. */
+    private suspend fun listenTurn(side: Side, mic: Channel<FloatArray>): Outcome = coroutineScope {
+        val from = lang(side)
+        val to = lang(side.other)
+        var liveJob: Job? = null
+        var lastLive = 0L
+        var result: Outcome = Outcome.MicEnded
+        val turn = launch {
+            input.listen(from, mic.receiveAsFlow(), silenceTimeoutSeconds()).collect { heard ->
+                when (heard) {
+                    is Heard.Partial -> {
+                        _state.update { it.copy(partial = heard.text) }
+                        // Live translated caption, at most one at a time, about twice a second.
+                        val now = clock()
+                        if (heard.text.isNotBlank() && liveJob?.isActive != true &&
+                            now - lastLive >= liveTranslationMillis * 1_000_000
+                        ) {
+                            lastLive = now
+                            val text = heard.text
+                            liveJob = launch {
+                                val t = translator.translate(text, from, to)
+                                _state.update { if (it.partial.startsWith(text)) it.copy(partialTranslation = t) else it }
+                            }
+                        }
+                    }
+                    is Heard.Final -> {
+                        result = Outcome.Said(heard.text, heard.finishMillis)
+                        liveJob?.cancel()
+                        throw StopListening()
+                    }
+                    is Heard.SilenceTimeout -> result = Outcome.TimedOut
+                }
+            }
+        }
+        // StopListening only cancels [turn] (a CancellationException does not fail the parent).
+        turn.join()
+        liveJob?.cancel()
+        result
+    }
+
+    /** Ends a listen flow from inside its collector once a sentence is final. */
+    private class StopListening : CancellationException("sentence finished")
+
+    /**
+     * Translates what [side] said and speaks it to the other person. Returns who to listen to
+     * next: normally the other person, or whoever tapped their side meanwhile.
+     */
+    private suspend fun translateAndSpeak(side: Side, said: Outcome.Said): Side {
+        val from = lang(side)
+        val to = lang(side.other)
+        val tFinal = clock()
+        _state.update { it.copy(phase = Phase.TRANSLATING, partial = said.text) }
+
+        val translated = orSwitch { Outcome.Done(translator.translate(said.text, from, to)) }
+        if (translated is Outcome.Switched) {
+            keepUntranslated(side, said.text)
+            return translated.side
+        }
+        @Suppress("UNCHECKED_CAST")
+        val translation = (translated as Outcome.Done<String>).value
+        val tTranslated = clock()
+        _state.update {
+            it.copy(
+                phase = Phase.SPEAKING,
+                turns = it.turns + Turn(side, said.text, translation),
+                partial = "",
+                partialTranslation = "",
+            )
+        }
+
+        var tFirstAudio = 0L
+        muted = true
+        val spoken = try {
+            orSwitch {
+                output.speak(translation, to, gender(), onFirstAudio = { tFirstAudio = clock() })
+                Outcome.Done(Unit)
+            }
+        } finally {
+            muted = false
+            unmuteAtNanos = clock() + echoGuardMillis * 1_000_000
+        }
+
+        if (tFirstAudio != 0L) {
+            val mt = (tTranslated - tFinal) / 1_000_000
+            val tts = (tFirstAudio - tTranslated) / 1_000_000
+            val pauseMs = (SileroPauseDetector.PAUSE_SECONDS * 1000).toLong()
+            // From the end of speech: the VAD's pause, finishing the text, translating, first audio.
+            val total = pauseMs + said.finishMillis + mt + tts
+            log(
+                "turn $from->$to chars=${said.text.length} pause=${pauseMs}ms finish=${said.finishMillis}ms " +
+                    "mt=${mt}ms ttsStart=${tts}ms endOfSpeechToAudio=${total}ms audibleAt=${tFirstAudio / 1_000_000}",
+            )
+        }
+        return if (spoken is Outcome.Switched) spoken.side else side.other
+    }
+
+    /** A sentence interrupted before translation still goes in the history, untranslated. */
+    private fun keepUntranslated(side: Side, text: String) {
+        _state.update { it.copy(turns = it.turns + Turn(side, text, ""), partial = "", partialTranslation = "") }
+    }
+
+    /** Runs [block] unless someone taps a side first; then cancels it and reports the switch. */
+    private suspend fun orSwitch(block: suspend () -> Outcome): Outcome = coroutineScope {
+        val work = async { block() }
+        val tapped = async { requestedSide.filterNotNull().first() }
+        select {
+            work.onAwait { tapped.cancel(); it }
+            tapped.onAwait { side ->
+                requestedSide.value = null
+                work.cancel()
+                log("switch to ${lang(side)} by tap")
+                Outcome.Switched(side)
+            }
+        }
+    }
+
+    private fun notice(n: Notice) = _state.update { it.copy(notice = n) }
+}

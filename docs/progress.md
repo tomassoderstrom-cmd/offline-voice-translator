@@ -1,5 +1,72 @@
 # Progress
 
+## M5: Full conversation pipeline (built, waiting for the two-person test, 2026-12-07)
+
+**What was done**
+- `ConversationPipeline` runs the conversation: listen to one person, translate, speak to
+  the other, then listen to the other person (PLAN.md decision 2). It talks to the three engines
+  through small interfaces (`SpeechInput`, `TextTranslator`, `SpeechOutput` in `Stages.kt`), so
+  its 10 unit tests use fakes. 73 unit tests pass.
+  - All six models (speech recognition, translation and voice, for both languages) load before
+    the mic opens. That takes about 7.7 s the first time; later turns load nothing.
+  - **Half-duplex** (decision 3): one mic stream for the whole conversation. Its audio is
+    dropped while a translation plays and for 300 ms after, against room echo.
+  - **Tap your side** at any time: while someone is talking, it switches language and drops
+    the unfinished words. While a translation plays, it stops the voice and listens to whoever
+    tapped. Tapping the side that is already listening does nothing, so no words are lost.
+  - **Live translated captions** (decision 4): the partial text is translated at most every
+    500 ms, one at a time, and shown on the listener's half.
+  - The silence timeout from Settings ends the conversation with a note. A missing pack, a
+    mic problem or a crash in an engine shows a note instead of closing the app.
+- Conversation screen: the top half is upside down for the person across the table (Spanish),
+  the bottom half is for the phone's owner (English). Each half shows its person's own words
+  small and the other person's words, translated, large, and has its own Speak button. The
+  middle bar has Stop and Clear. The screen stays on during a conversation, and leaving the app
+  stops the mic.
+- The M3/M4 test panels moved to Settings → Test tools.
+- Debug builds have a **Demo** button. It plays a scripted four-turn exchange of synthesized
+  speech into the pipeline in real time, in place of the mic, so timings can be measured.
+
+**Timing (Xiaomi 11T, demo, 8 turns, `adb logcat -s PIPE`)**
+
+Each turn logs `turn en->es ... pause= finish= mt= ttsStart= endOfSpeechToAudio=`. The demo
+also logs the moment its speech audio really ended, which checks that estimate:
+
+| Stage | Time |
+|---|---:|
+| Pause until the VAD calls the sentence finished | 500 ms (setting) |
+| Finishing the text (`finish`) | 59–179 ms |
+| Translation | 44–153 ms |
+| Synthesis until the voice is heard | 250–430 ms |
+| **End of speech → translation heard, measured** | **789–1178 ms, median ≈ 1.07 s** |
+
+That is under the 1.5 s target. "Heard" is when AudioTrack's playback reaches the first sample.
+The speaker hardware adds a little after that, typically a few tens of ms.
+
+**A measuring bug found and fixed:** the first demo showed 2.5–3.7 s, with "first audio" at
+1.8–3.0 s. During that time the app was almost idle (`top -H`), and synthesis alone ran 10×
+faster than real time. The timer was wrong, not the pipeline: Piper hands over a whole sentence
+at once, and the timer stopped only after the blocking `AudioTrack.write` returned, when most of
+the sentence had already played. The M2 numbers ("about 0.2 s") had the same flaw and only
+looked right because the test text starts with the one-word sentence "Hello!". `AudioPlayer` now
+reports when playback actually reaches the first sample. The voice also uses 4 threads instead of
+2, since recognition and speech never run at the same time.
+
+**Seen in the demo, not fixed here**
+- The synthetic voice is sometimes misheard ("ticket" → "ticky"). Real voices will differ.
+- Bergamot doubled a short sentence once ("Thank you." → "Gracias. Gracias.").
+- Landscape still splits the screen top and bottom, so each half is short. Worth a look in M6.
+
+**How to test**
+1. Install English and Español in Languages, open Conversation.
+2. Debug build: tap **Demo** and listen; `adb logcat -s PIPE | grep -E "turn|speech ended"`.
+3. With two people: the person holding the phone taps **Speak** and talks in English, then
+   waits. The phone speaks Spanish, and the mic turns to Spanish by itself. The other person
+   answers in Spanish, and so on. Try tapping during playback, and staying silent until the
+   timeout.
+4. **Done when** (still open): a real two-person English↔Spanish exchange works, with the
+   median under 1.5 s.
+
 ## After M4: the mic turns itself off after silence (2026-12-07)
 
 **What was done**
@@ -175,6 +242,9 @@ network timeouts that retried and resumed on their own)
 
 Synthesis keeps pace with playback because writing to the audio buffer blocks, so "synth" time
 in the log is close to the speech length and is not a measure of raw speed.
+
+*Correction (M5):* "first audio" here was also measured after a blocking write, and is only
+right because each test text starts with a one-word sentence. See M5 for the real numbers.
 
 **Listening check:** Tomas listened to all four voices on the phone. Each sounds right and is
 the right gender.

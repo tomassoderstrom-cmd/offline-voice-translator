@@ -29,6 +29,8 @@ import app.voicetranslator.BuildConfig
 import app.voicetranslator.TranslatorApp
 import app.voicetranslator.packs.Gender
 import app.voicetranslator.settings.AppSettings
+import app.voicetranslator.ui.conversation.ListenTest
+import app.voicetranslator.ui.conversation.TranslateTest
 
 /** Voice choice now; text size and playback speed come in M6. */
 @Composable
@@ -91,6 +93,12 @@ fun SettingsScreen() {
                 }
             }
         }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text("Test tools", style = MaterialTheme.typography.titleMedium)
+        Text("Try each part of the conversation on its own.", style = MaterialTheme.typography.bodySmall)
+        ListenTest(app.listener, app.mic, app.speaker, micTimeout)
+        TranslateTest(app.translator)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("Version ${BuildConfig.VERSION_NAME}")

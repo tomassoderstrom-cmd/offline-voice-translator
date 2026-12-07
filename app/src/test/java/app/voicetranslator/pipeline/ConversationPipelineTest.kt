@@ -1,0 +1,308 @@
+package app.voicetranslator.pipeline
+
+import app.voicetranslator.packs.Gender
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConversationPipelineTest {
+    /*
+     * Each mic chunk is coded by its first sample, as in ListenerTest:
+     *   n > 0  the word "wn"
+     *   -1     a pause: the words so far are final
+     *   -9     the silence timeout runs out
+     */
+    private class FakeInput(private val missing: Set<String> = emptySet()) : SpeechInput {
+        /** Every chunk the recognizer received, as (language, code). */
+        val received = mutableListOf<Pair<String, Int>>()
+        val listens = mutableListOf<String>()
+
+        override fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int): Flow<Heard> = flow {
+            listens += lang
+            val words = mutableListOf<String>()
+            audio.transformWhile { chunk ->
+                val code = chunk[0].toInt()
+                received += lang to code
+                if (code > 0) {
+                    words += "w$code"
+                    emit(Heard.Partial(words.joinToString(" ")))
+                }
+                if (code == -1 && words.isNotEmpty()) {
+                    emit(Heard.Final(words.joinToString(" ")).also { it.finishMillis = 100 })
+                    words.clear()
+                }
+                if (code == -9) emit(Heard.SilenceTimeout(silenceTimeoutSeconds))
+                code != -9
+            }.collect { emit(it) }
+            if (words.isNotEmpty()) emit(Heard.Final(words.joinToString(" ")))
+        }
+
+        override suspend fun preload(lang: String) {
+            if (lang in missing) throw PackUnavailableException(PackUnavailableException.Reason.PACK_NOT_INSTALLED, lang)
+        }
+    }
+
+    private class FakeTranslator(private val millis: Long = 50) : TextTranslator {
+        val calls = mutableListOf<String>()
+        override suspend fun translate(text: String, from: String, to: String): String {
+            calls += text
+            delay(millis)
+            return "$to:$text"
+        }
+        override suspend fun preload(from: String, to: String) = Unit
+    }
+
+    /** Speaking takes [millis] of playback; the first audio comes after [firstAudioMillis]. */
+    private class FakeOutput(private val millis: Long = 1000, private val firstAudioMillis: Long = 200) : SpeechOutput {
+        val spoken = mutableListOf<Pair<String, String>>()
+        var finished = 0
+        override suspend fun speak(text: String, lang: String, gender: Gender, speed: Float, onFirstAudio: () -> Unit) {
+            spoken += text to lang
+            delay(firstAudioMillis)
+            onFirstAudio()
+            delay(millis - firstAudioMillis)
+            finished++
+        }
+        override suspend fun preload(lang: String, gender: Gender) = Unit
+    }
+
+    private class Rig(
+        scope: TestScope,
+        val input: FakeInput = FakeInput(),
+        val translator: FakeTranslator = FakeTranslator(),
+        val output: FakeOutput = FakeOutput(),
+    ) {
+        val mic = Channel<FloatArray>(Channel.UNLIMITED)
+        val logs = mutableListOf<String>()
+        val pipeline = ConversationPipeline(
+            languages = mapOf(Side.NEAR to "en", Side.FAR to "es"),
+            input = input,
+            translator = translator,
+            output = output,
+            audioSource = { mic.receiveAsFlow() },
+            gender = { Gender.FEMALE },
+            silenceTimeoutSeconds = { 10 },
+            scope = scope.backgroundScope,
+            clock = { scope.testScheduler.currentTime * 1_000_000 },
+            log = { logs += it },
+        )
+        val state get() = pipeline.state.value
+
+        fun say(vararg codes: Int) = codes.forEach { mic.trySend(floatArrayOf(it.toFloat())) }
+    }
+
+    @Test
+    fun `a sentence is translated, spoken to the other person, and then they are listened to`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals(Side.NEAR, rig.state.listeningTo)
+
+        rig.say(1, 2)
+        runCurrent()
+        assertEquals("w1 w2", rig.state.partial)
+
+        rig.say(-1)
+        runCurrent()
+        advanceTimeBy(60) // translation
+        runCurrent()
+        assertEquals(Phase.SPEAKING, rig.state.phase)
+        assertEquals(listOf(Turn(Side.NEAR, "w1 w2", "es:w1 w2")), rig.state.turns)
+        assertEquals(listOf("es:w1 w2" to "es"), rig.output.spoken)
+
+        advanceTimeBy(1000) // playback
+        runCurrent()
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals(Side.FAR, rig.state.listeningTo)
+        assertEquals(listOf("en", "es"), rig.input.listens)
+        assertEquals("", rig.state.partial)
+
+        // The other person answers, and it goes back the other way.
+        advanceTimeBy(400)
+        rig.say(3, -1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals(Turn(Side.FAR, "w3", "en:w3"), rig.state.turns.last())
+        assertEquals("en:w3" to "en", rig.output.spoken.last())
+    }
+
+    @Test
+    fun `the mic is muted while the translation plays and just after, so the app does not hear itself`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals(Phase.SPEAKING, rig.state.phase)
+
+        rig.say(7) // the phone's own voice, during playback
+        runCurrent()
+        advanceTimeBy(1000)
+        runCurrent()
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        rig.say(8) // room echo, 300 ms guard still running
+        runCurrent()
+        advanceTimeBy(400)
+        rig.say(9) // the other person, after the guard
+        runCurrent()
+
+        val heardByEs = rig.input.received.filter { it.first == "es" }.map { it.second }
+        assertEquals(listOf(9), heardByEs)
+        assertEquals("w9", rig.state.partial)
+    }
+
+    @Test
+    fun `the timing of each turn is logged`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(2000)
+        runCurrent()
+        val turn = rig.logs.single { it.startsWith("turn ") }
+        // pause 500 + finish 100 + mt 50 + first audio 200
+        assertTrue(turn, turn.startsWith("turn en->es chars=2 pause=500ms finish=100ms mt=50ms ttsStart=200ms endOfSpeechToAudio=850ms"))
+    }
+
+    @Test
+    fun `tapping the other side while listening switches language and drops the unfinished words`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1)
+        runCurrent()
+        rig.pipeline.tap(Side.FAR)
+        runCurrent()
+        assertEquals(Side.FAR, rig.state.listeningTo)
+        assertEquals("", rig.state.partial)
+
+        rig.say(2, -1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals(listOf(Turn(Side.FAR, "w2", "en:w2")), rig.state.turns)
+        assertEquals(listOf("en", "es"), rig.input.listens)
+    }
+
+    @Test
+    fun `tapping the side that is already listening keeps their words`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1)
+        runCurrent()
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(2, -1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals("w1 w2", rig.state.turns.single().original)
+        assertEquals(listOf("en"), rig.input.listens)
+    }
+
+    @Test
+    fun `tapping during playback stops the speech and listens to whoever tapped`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(Phase.SPEAKING, rig.state.phase)
+
+        rig.pipeline.tap(Side.NEAR) // the same person wants to go on
+        runCurrent()
+        assertEquals(0, rig.output.finished)
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals(Side.NEAR, rig.state.listeningTo)
+    }
+
+    @Test
+    fun `live translated captions follow the partial text`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        advanceTimeBy(1000) // so the first partial may be translated at once
+        rig.say(1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals("es:w1", rig.state.partialTranslation)
+
+        rig.say(2) // too soon after the last live translation
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals("es:w1", rig.state.partialTranslation)
+
+        advanceTimeBy(500)
+        rig.say(3)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals("es:w1 w2 w3", rig.state.partialTranslation)
+    }
+
+    @Test
+    fun `the mic turns off after the silence timeout and says why`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(-9)
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertNull(rig.state.listeningTo)
+        assertEquals(Notice.MicTimedOut(10), rig.state.notice)
+
+        rig.pipeline.tap(Side.FAR) // starting again clears the notice
+        runCurrent()
+        assertNull(rig.state.notice)
+        assertEquals(Phase.LISTENING, rig.state.phase)
+    }
+
+    @Test
+    fun `a missing pack stops before listening and names the language`() = runTest {
+        val rig = Rig(this, input = FakeInput(missing = setOf("es")))
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertEquals(Notice.PackMissing("es", outdated = false), rig.state.notice)
+        assertTrue(rig.input.listens.isEmpty())
+    }
+
+    @Test
+    fun `stop turns the mic off and keeps the history`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(2000)
+        runCurrent()
+        rig.pipeline.stop()
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertEquals(1, rig.state.turns.size)
+
+        rig.pipeline.clearHistory()
+        assertTrue(rig.state.turns.isEmpty())
+    }
+}

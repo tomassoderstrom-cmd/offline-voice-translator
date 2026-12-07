@@ -1,6 +1,10 @@
 package app.voicetranslator
 
+import android.annotation.SuppressLint
 import android.app.Application
+import app.voicetranslator.pipeline.ConversationPipeline
+import app.voicetranslator.pipeline.Side
+import kotlinx.coroutines.MainScope
 import app.voicetranslator.packs.PackManager
 import app.voicetranslator.audio.MicRecorder
 import app.voicetranslator.pipeline.BergamotEngine
@@ -27,6 +31,24 @@ class TranslatorApp : Application() {
     val mic: MicRecorder by lazy { MicRecorder() }
     val translator: Translator by lazy {
         Translator(packManager.packsDir, packManager.installedPacks, createEngine = { BergamotEngine(this, it) })
+    }
+
+    /**
+     * The conversation lives here rather than in the screen, so turning the phone does not end it.
+     * Its coroutines run on the main thread only to update state; the engines use their own threads.
+     */
+    @get:SuppressLint("MissingPermission") // the screen asks for the mic before starting
+    val conversation: ConversationPipeline by lazy {
+        ConversationPipeline(
+            languages = mapOf(Side.NEAR to "en", Side.FAR to "es"),
+            input = listener,
+            translator = translator,
+            output = speaker,
+            audioSource = { mic.frames() },
+            gender = { settings.voiceGender.value },
+            silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
+            scope = MainScope(),
+        )
     }
 
     override fun onCreate() {

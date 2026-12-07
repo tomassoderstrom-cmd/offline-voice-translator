@@ -23,14 +23,14 @@ class Translator(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val clock: () -> Long = System::nanoTime,
     private val log: (String) -> Unit = { Log.i("PIPE", it) },
-) {
+) : TextTranslator {
     private val mutex = Mutex()
     private class Loaded(val key: String, val engine: TranslationEngine)
 
     /** Loaded engines by slot. The key includes the pack version, so an updated pack reloads. */
     private val engines = mutableMapOf<String, Loaded>()
 
-    suspend fun translate(text: String, from: String, to: String): String = mutex.withLock {
+    override suspend fun translate(text: String, from: String, to: String): String = mutex.withLock {
         withContext(dispatcher) {
             val t0 = clock()
             val route = TranslationFiles.route(packsDir, installed, from, to)
@@ -52,6 +52,11 @@ class Translator(
         engines[files.slot] = Loaded(files.key, engine)
         log("mt loaded ${files.key} in ${ms(clock() - t)}ms")
         return engine
+    }
+
+    /** Loads the models for [from] → [to] now, so the first translation is not delayed by them. */
+    override suspend fun preload(from: String, to: String) = mutex.withLock {
+        withContext(dispatcher) { TranslationFiles.route(packsDir, installed, from, to).forEach { engineFor(it) } }
     }
 
     /** Frees every loaded model, e.g. after a pack is deleted. */

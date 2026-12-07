@@ -20,7 +20,10 @@ sealed interface Heard {
     data class Partial(val text: String) : Heard
 
     /** The utterance ended (a pause, or the mic was turned off). This text is final. */
-    data class Final(val text: String) : Heard
+    data class Final(val text: String) : Heard {
+        /** How long making the text final took after the pause was heard (for timing; not part of equality). */
+        var finishMillis: Long = 0
+    }
 
     /** Nobody spoke for the silence timeout, so listening stopped (the flow ends after this). */
     data class SilenceTimeout(val seconds: Int) : Heard
@@ -40,7 +43,7 @@ class Listener(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val clock: () -> Long = System::nanoTime,
     private val log: (String) -> Unit = { Log.i("PIPE", it) },
-) {
+) : SpeechInput {
     private class Loaded(val key: String, val engine: AsrEngine)
 
     /** Loaded engines by language. The key includes the pack version, so an updated pack reloads. */
@@ -56,7 +59,7 @@ class Listener(
      * speech), listening stops by itself with [Heard.SilenceTimeout]. 0 means never. Silence
      * is measured in audio time, so it does not depend on how fast the phone decodes.
      */
-    fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int = 0): Flow<Heard> = flow {
+    override fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int): Flow<Heard> = flow {
         mutex.withLock {
             val engine = engineFor(AsrFiles.resolve(packsDir, installed, lang))
             val pauses = createPauseDetector(SileroPauseDetector.modelFile(packsDir, installed))
@@ -83,7 +86,7 @@ class Listener(
                             "asr final lang=$lang reason=$reason chars=${final.length} audio=${audioNanos / 1_000_000}ms " +
                                 "decode=${(decodeNanos + finishNanos) / 1_000_000}ms finish=${finishNanos / 1_000_000}ms",
                         )
-                        emit(Heard.Final(final))
+                        emit(Heard.Final(final).also { it.finishMillis = finishNanos / 1_000_000 })
                     }
                     text = ""
                     audioNanos = 0
@@ -146,7 +149,7 @@ class Listener(
     }.flowOn(dispatcher)
 
     /** Loads [lang]'s model now, so the first words are not delayed by it. */
-    suspend fun preload(lang: String) = mutex.withLock {
+    override suspend fun preload(lang: String) = mutex.withLock {
         withContext(dispatcher) { engineFor(AsrFiles.resolve(packsDir, installed, lang)) }
         Unit
     }

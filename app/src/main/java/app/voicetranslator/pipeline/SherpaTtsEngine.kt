@@ -6,7 +6,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 
 /** Piper (VITS) voice running in sherpa-onnx, loaded from files in an installed pack. */
-class SherpaTtsEngine(files: VoiceFiles, numThreads: Int = 2) : TtsEngine {
+class SherpaTtsEngine(files: VoiceFiles, numThreads: Int = 4) : TtsEngine {
     private val tts = OfflineTts(
         // null AssetManager: the model is read from a normal file, not from the APK's assets.
         assetManager = null,

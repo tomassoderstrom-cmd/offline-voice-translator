@@ -3,6 +3,8 @@ package app.voicetranslator.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,8 +19,13 @@ class AudioPlayer {
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying
 
-    /** Prepares a new stream at [sampleRate]. Stops anything still playing. */
-    fun start(sampleRate: Int) {
+    /**
+     * Prepares a new stream at [sampleRate]. Stops anything still playing. [onAudible] is called
+     * (on the main thread) when playback actually reaches the first sample, which is when
+     * people start to hear it. Timing the write instead would be wrong: a blocking write of a
+     * long sentence returns only when most of it has already played.
+     */
+    fun start(sampleRate: Int, onAudible: (() -> Unit)? = null) {
         stop()
         val minBuffer = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         track = AudioTrack.Builder()
@@ -39,7 +46,19 @@ class AudioPlayer {
             .setTransferMode(AudioTrack.MODE_STREAM)
             .setBufferSizeInBytes(maxOf(minBuffer, sampleRate * 4 / 2)) // about half a second
             .build()
-            .also { it.play() }
+            .also { track ->
+                if (onAudible != null) {
+                    track.setPlaybackPositionUpdateListener(
+                        object : AudioTrack.OnPlaybackPositionUpdateListener {
+                            override fun onMarkerReached(t: AudioTrack) = onAudible()
+                            override fun onPeriodicNotification(t: AudioTrack) = Unit
+                        },
+                        Handler(Looper.getMainLooper()),
+                    )
+                    track.notificationMarkerPosition = 1
+                }
+                track.play()
+            }
         framesWritten = 0
         _isPlaying.value = true
     }
