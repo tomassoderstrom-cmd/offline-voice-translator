@@ -1,5 +1,36 @@
 # Progress
 
+## M7: Automatic language detection (in progress)
+
+### Spike (2026-12-07)
+
+**Setup:** a throwaway app (`spike.lid`, outside the repo) ran Whisper tiny language ID on the
+Xiaomi 11T. Test speech came from LibriVox audiobooks (public domain): 3 readers each in
+English, Spanish and Swedish, 10 cuts per reader for each length. Near-silent cuts were skipped.
+"Right" means English or Spanish was named correctly, and Swedish was *not* taken for either.
+
+| Speech | English | Spanish (taken for English) | Swedish let through | Time (2 threads, median) |
+|---:|---:|---:|---:|---:|
+| 1.0 s | 26/30 | 19/30 (5) | 12/30 | 133 ms |
+| 1.5 s | 30/30 | 24/30 (3) | 10/30 | 166 ms |
+| 2.0 s | 27/30 | 25/30 (2) | 4/30 | 180 ms |
+| 3.0 s | 30/30 | 28/30 (0) | 4/30 | 248 ms |
+| 5.0 s | 29/30 | 29/30 (0) | 2/30 | 262 ms |
+| 8.0 s | 30/30 | 30/30 (0) | 1/30 | 475 ms |
+
+- Spanish that is missed is mostly named Italian, Portuguese or Galician, not English.
+- Loading the model: 0.5 s. With 1 thread a check takes 2-3x longer, so use 2.
+- Whisper base: no better on this test, 2-3x slower, 57 MB more. Tiny it is.
+- Not yet tested: real voices through the phone's mic in a room (the spike has a
+  "Listen 2 s" button for that).
+
+**What this means for the design**
+- One check after 1.5 s is not enough on its own: 1 in 10 Spanish starts are taken for English.
+- Checking again on all the speech so far, and once more when the speaker stops, is reliable
+  (3 s and longer: no Spanish taken for English). The last check can run during the pause wait.
+- Short replies ("Sí", "OK") are too short to judge; they should go to the side expected today.
+- Swedish is mostly, not always, kept out (about 9 in 10 for whole sentences).
+
 ## After M6: pause length setting (2026-12-07)
 
 **Why:** a 0.5 s silence ended a sentence, so people were cut off when they stopped to think.
@@ -33,7 +64,7 @@ wait. `adb logcat -s PIPE` shows `pause=1200ms` on each turn.
   the sum of pack versions (the file's own `version` is the format and never changes).
 - 109 unit tests pass.
 
-**Not yet tested on the phone:** the download button itself (needs a pack deleted first).
+**Tested on the phone:** Tomas deleted a pack and reinstalled it with the button: "it works".
 
 **How to test**
 1. Languages > delete Español. Go back to Conversation: "Almost ready" with a Download button.

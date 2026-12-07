@@ -132,6 +132,20 @@ version 3), shared by every language. Why it is needed: see M4 in `docs/progress
 |---|---:|---|---|
 | `silero_vad.onnx` | 643,854 | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` | [link](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) |
 
+### Language identification (Whisper tiny, M7)
+
+Tells which language is being spoken, so the right recognizer hears it. Planned for the
+English pack (`lid` component). Run through sherpa-onnx's `SpokenLanguageIdentification`
+(already in 1.13.8). It needs only the encoder and decoder, not the tokens file. Spike results:
+M7 in `docs/progress.md`.
+
+| File | Bytes | sha256 | URL |
+|---|---:|---|---|
+| `tiny-encoder.int8.onnx` | 12,937,772 | `d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434` | [link](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-encoder.int8.onnx) |
+| `tiny-decoder.int8.onnx` | 89,855,401 | `d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925` | [link](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/tiny-decoder.int8.onnx) |
+
+Whisper base (159,792,560 bytes int8) was tried too: no more accurate here and 2-3x slower.
+
 ### Library
 
 The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a downloaded file:
@@ -160,6 +174,7 @@ re-hosting the files ourselves.
 | espeak-ng (inside sherpa-onnx 1.13.8) | GPL-3.0 | Decides the app license. |
 | translate-kit | Apache-2.0 | Bundles Bergamot (MPL-2.0) and other [listed components](https://github.com/duckduckgo/translate-kit/blob/main/THIRD_PARTY_LICENSES.md). |
 | Mozilla translation models | MPL-2.0 | As listed in translate-kit's license file. |
+| Whisper tiny (language identification) | MIT | [openai/whisper](https://github.com/openai/whisper); ONNX export by sherpa-onnx. |
 | Silero VAD | MIT | [snakers4/silero-vad](https://github.com/snakers4/silero-vad). |
 | Kroko recognition models | CC-BY-SA (community models) | From the [Kroko model card](https://huggingface.co/Banafo/Kroko-ASR). No version number given, and the card's license field reads "other / test". |
 | Voice `en_US-ljspeech-medium` | Public domain dataset, trained from scratch | |
