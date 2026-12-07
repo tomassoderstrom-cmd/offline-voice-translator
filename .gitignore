@@ -1,0 +1,16 @@
+# Build output and IDE state
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.superpowers/
+
+# Model files are downloaded at runtime and must never be committed (CLAUDE.md rule 2)
+*.onnx
+*.bin
+*.intgemm*
+*.spm
+*.tar.bz2
