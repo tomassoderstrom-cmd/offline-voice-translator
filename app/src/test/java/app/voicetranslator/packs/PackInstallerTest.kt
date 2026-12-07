@@ -1,0 +1,202 @@
+package app.voicetranslator.packs
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
+
+class PackInstallerTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private lateinit var packsDir: File
+    private lateinit var installed: InstalledPacks
+    private val served = mutableMapOf<String, ByteArray>()
+    private val requests = mutableListOf<Pair<String, Long>>()
+    private var supportsResume = true
+    /** When set, a download of this url fails after this many bytes. */
+    private var failUrl: String? = null
+    private var failAfter = 0
+
+    private val downloader = Downloader { url, offset ->
+        requests += url to offset
+        val data = served.getValue(url)
+        val start = if (supportsResume) offset else 0
+        var stream: InputStream = ByteArrayInputStream(data, start.toInt(), data.size - start.toInt())
+        if (url == failUrl) stream = FailingStream(stream, failAfter)
+        Download(stream, start)
+    }
+
+    private class FailingStream(private val inner: InputStream, private var left: Int) : InputStream() {
+        override fun read(): Int = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) throw IOException("connection lost")
+            val n = inner.read(b, off, minOf(len, left))
+            if (n > 0) left -= n
+            return n
+        }
+    }
+
+    @Before
+    fun setUp() {
+        packsDir = tmp.newFolder("packs")
+        installed = InstalledPacks(packsDir)
+    }
+
+    private fun installer(free: Long = Long.MAX_VALUE) = PackInstaller(packsDir, installed, downloader) { free }
+
+    private fun file(name: String, data: ByteArray, sha: String = sha256(data)): PackFile {
+        val url = "https://test/$name"
+        served[url] = data
+        return PackFile(name, url, sha, data.size.toLong())
+    }
+
+    private fun sha256(b: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private val modelBytes = ByteArray(300_000) { (it % 251).toByte() }
+    private val tokenBytes = "a b c".toByteArray()
+
+    private fun spanish(version: Int = 1, model: PackFile = file("encoder.onnx", modelBytes)) = PackEntry(
+        lang = "es", name = "Español", version = version,
+        components = mapOf("asr" to listOf(model, file("tokens.txt", tokenBytes))),
+    )
+
+    @Test
+    fun installPutsVerifiedFilesInPlaceAndListsThePack() {
+        val progress = mutableListOf<Long>()
+        installer().install(spanish(), onProgress = { done, _ -> progress += done })
+
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+        assertArrayEquals(tokenBytes, File(packsDir, "es/asr/tokens.txt").readBytes())
+        assertEquals(listOf(InstalledPacks.Entry("es", 1)), installed.read())
+        assertEquals((modelBytes.size + tokenBytes.size).toLong(), progress.last())
+        assertFalse(File(packsDir, ".staging/es-v1").exists())
+    }
+
+    @Test
+    fun checksumMismatchLeavesNoInstalledPack() {
+        val bad = file("encoder.onnx", modelBytes, sha = "0".repeat(64))
+        try {
+            installer().install(spanish(model = bad))
+            fail("expected a checksum error")
+        } catch (e: ChecksumMismatchException) {
+            // expected
+        }
+        assertFalse(File(packsDir, "es").exists())
+        assertTrue(installed.read().isEmpty())
+        // The bad file is thrown away so the next attempt downloads it again.
+        assertFalse(File(packsDir, ".staging/es-v1/asr/encoder.onnx.part").exists())
+    }
+
+    @Test
+    fun interruptedDownloadResumesFromWhereItStopped() {
+        val pack = spanish()
+        failUrl = pack.components.getValue("asr")[0].url
+        failAfter = 100_000
+        try {
+            installer().install(pack)
+            fail("expected the download to fail")
+        } catch (e: IOException) {
+            // expected
+        }
+        assertTrue(installed.read().isEmpty())
+
+        failUrl = null
+        requests.clear()
+        installer().install(pack)
+
+        assertEquals(100_000L, requests.first().second)
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+    }
+
+    @Test
+    fun serverWithoutResumeStartsTheFileOver() {
+        val pack = spanish()
+        failUrl = pack.components.getValue("asr")[0].url
+        failAfter = 100_000
+        runCatching { installer().install(pack) }
+
+        failUrl = null
+        supportsResume = false
+        installer().install(pack)
+
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+    }
+
+    @Test
+    fun stoppingLeavesNoInstalledPack() {
+        try {
+            installer().install(spanish(), isStopped = { true })
+            fail("expected a stop")
+        } catch (e: InstallStoppedException) {
+            // expected
+        }
+        assertTrue(installed.read().isEmpty())
+        assertFalse(File(packsDir, "es").exists())
+    }
+
+    @Test
+    fun notEnoughStorageFailsBeforeDownloading() {
+        try {
+            installer(free = 1_000).install(spanish())
+            fail("expected a storage error")
+        } catch (e: NotEnoughStorageException) {
+            assertTrue(e.neededBytes > modelBytes.size)
+        }
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun deleteRemovesFilesAndUnlistsThePack() {
+        installer().install(spanish())
+        installer().delete("es")
+
+        assertFalse(File(packsDir, "es").exists())
+        assertFalse(File(packsDir, ".trash").exists())
+        assertTrue(installed.read().isEmpty())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun englishCannotBeDeleted() {
+        installer().delete("en")
+    }
+
+    @Test
+    fun newVersionReplacesTheOldOne() {
+        installer().install(spanish(version = 1))
+        val newModel = ByteArray(1_000) { 7 }
+        installer().install(spanish(version = 2, model = file("encoder2.onnx", newModel)))
+
+        assertEquals(listOf(InstalledPacks.Entry("es", 2)), installed.read())
+        assertFalse(File(packsDir, "es/asr/encoder.onnx").exists())
+        assertArrayEquals(newModel, File(packsDir, "es/asr/encoder2.onnx").readBytes())
+    }
+
+    @Test
+    fun cleanUpRemovesUnlistedFoldersButKeepsPartialDownloads() {
+        File(packsDir, "sv/asr").mkdirs() // left behind, never listed
+        File(packsDir, ".staging/es-v1/asr").mkdirs()
+        File(packsDir, ".staging/es-v1/asr/encoder.onnx.part").writeBytes(ByteArray(10))
+
+        installer().cleanUp()
+
+        assertFalse(File(packsDir, "sv").exists())
+        assertTrue(File(packsDir, ".staging/es-v1/asr/encoder.onnx.part").exists())
+    }
+
+    @Test
+    fun installedListSurvivesANewInstance() {
+        installer().install(spanish())
+        assertEquals(listOf(InstalledPacks.Entry("es", 1)), InstalledPacks(packsDir).read())
+    }
+}

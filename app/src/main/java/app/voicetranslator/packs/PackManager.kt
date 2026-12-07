@@ -1,0 +1,182 @@
+package app.voicetranslator.packs
+
+import android.content.Context
+import android.util.Log
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import app.voicetranslator.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.TimeUnit
+
+/** What the Languages screen shows for one pack. */
+data class PackState(
+    val lang: String,
+    val name: String,
+    val bytes: Long,
+    val isRemovable: Boolean,
+    val status: Status,
+) {
+    sealed interface Status {
+        data object NotInstalled : Status
+        data object WaitingForNetwork : Status
+        data class Downloading(val done: Long, val total: Long) : Status
+        data class Installed(val updateAvailable: Boolean) : Status
+        data class Failed(val kind: String, val neededBytes: Long) : Status
+    }
+}
+
+sealed interface CatalogState {
+    data object Loading : CatalogState
+    /** [offline] means the copy saved from the last successful download is shown. */
+    data class Loaded(val catalog: Catalog, val offline: Boolean) : CatalogState
+    data object Unavailable : CatalogState
+}
+
+/** Front door for everything about language packs: catalog, installs and deletes. */
+class PackManager(context: Context) {
+    private val packsDir = File(context.filesDir, "packs")
+    private val catalogFile = File(context.filesDir, "catalog.json")
+    private val workManager = WorkManager.getInstance(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val installedPacks = InstalledPacks(packsDir)
+    val installer = PackInstaller(packsDir, installedPacks, HttpDownloader())
+
+    private val _catalog = MutableStateFlow<CatalogState>(CatalogState.Loading)
+    val catalog: StateFlow<CatalogState> = _catalog
+
+    /** Bumped after a delete, so the pack list reads installed.json again. */
+    private val changes = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val packs: Flow<List<PackState>> = _catalog.flatMapLatest { state ->
+        val catalog = (state as? CatalogState.Loaded)?.catalog ?: return@flatMapLatest flowOf(emptyList())
+        val works = catalog.packs.map { p ->
+            workManager.getWorkInfosForUniqueWorkFlow(workName(p.lang))
+        }
+        combine(works + changes) { array ->
+            val installed = installedPacks.read().associate { it.lang to it.version }
+            catalog.packs.mapIndexed { i, p ->
+                @Suppress("UNCHECKED_CAST")
+                val info = (array[i] as List<WorkInfo>).firstOrNull()
+                PackState(p.lang, p.name, p.totalBytes, p.isRemovable, status(p, installed[p.lang], info))
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun status(pack: PackEntry, installedVersion: Int?, info: WorkInfo?): PackState.Status {
+        if (info != null && !info.state.isFinished) {
+            val done = info.progress.getLong(PackDownloadWorker.KEY_DONE, -1)
+            val total = info.progress.getLong(PackDownloadWorker.KEY_TOTAL, pack.totalBytes)
+            return when {
+                info.state == WorkInfo.State.RUNNING && done >= 0 -> PackState.Status.Downloading(done, total)
+                info.state == WorkInfo.State.RUNNING -> PackState.Status.Downloading(0, pack.totalBytes)
+                else -> PackState.Status.WaitingForNetwork
+            }
+        }
+        if (installedVersion != null) return PackState.Status.Installed(updateAvailable = installedVersion < pack.version)
+        if (info?.state == WorkInfo.State.FAILED) {
+            return PackState.Status.Failed(
+                info.outputData.getString(PackDownloadWorker.KEY_ERROR) ?: PackDownloadWorker.ERROR_NETWORK,
+                info.outputData.getLong(PackDownloadWorker.KEY_NEEDED, 0),
+            )
+        }
+        return PackState.Status.NotInstalled
+    }
+
+    /** Downloads the latest catalog; falls back to the saved copy when offline. */
+    suspend fun refreshCatalog() = withContext(Dispatchers.IO) {
+        if (_catalog.value !is CatalogState.Loaded) _catalog.value = CatalogState.Loading
+        _catalog.value = try {
+            val text = fetch(BuildConfig.CATALOG_URL)
+            val parsed = Catalog.parse(text)
+            saveCatalog(text)
+            CatalogState.Loaded(parsed, offline = false)
+        } catch (e: Exception) {
+            Log.w(PackDownloadWorker.TAG, "catalog download failed: ${e.message}")
+            cachedCatalog()?.let { CatalogState.Loaded(it, offline = true) } ?: CatalogState.Unavailable
+        }
+    }
+
+    /** The catalog saved on disk by the last successful [refreshCatalog]. */
+    fun cachedCatalog(): Catalog? =
+        runCatching { Catalog.parse(catalogFile.readText()) }.getOrNull()
+
+    fun install(lang: String) {
+        val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
+            .setInputData(workDataOf(PackDownloadWorker.KEY_LANG to lang))
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        // KEEP: tapping Install twice does not start a second download of the same pack.
+        workManager.enqueueUniqueWork(workName(lang), ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Stops a download and throws away what was downloaded so far. */
+    fun cancel(lang: String) {
+        scope.launch {
+            workManager.cancelUniqueWork(workName(lang))
+            // Wait until the worker has really stopped writing before deleting its files.
+            workManager.getWorkInfosForUniqueWorkFlow(workName(lang)).first { infos -> infos.all { it.state.isFinished } }
+            installer.discardStaging(lang)
+        }
+    }
+
+    suspend fun delete(lang: String) = withContext(Dispatchers.IO) {
+        installer.delete(lang)
+        changes.value++
+    }
+
+    fun cleanUpInBackground() {
+        scope.launch { runCatching { installer.cleanUp() } }
+    }
+
+    private fun saveCatalog(text: String) {
+        val tmp = File(catalogFile.path + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(catalogFile)) {
+            catalogFile.delete()
+            tmp.renameTo(catalogFile)
+        }
+    }
+
+    private fun fetch(url: String): String {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 10_000
+        conn.readTimeout = 15_000
+        conn.useCaches = false
+        try {
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${conn.responseCode}")
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun workName(lang: String) = "install-pack-$lang"
+}

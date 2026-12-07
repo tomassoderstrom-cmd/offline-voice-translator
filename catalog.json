@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "lang": "en",
+      "name": "English",
+      "version": 1,
+      "components": {
+        "asr": [
+          {
+            "name": "encoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/resolve/572aaf4e2e0c603c3fc2a574d096e755a178faa1/encoder.onnx",
+            "sha256": "d4881c57449d581e0770fd53fa66c2fdc6cd167d92ece7c715e603defc96d9d4",
+            "bytes": 70092599
+          },
+          {
+            "name": "decoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/resolve/572aaf4e2e0c603c3fc2a574d096e755a178faa1/decoder.onnx",
+            "sha256": "455ba38466fce8d5a57e7db68a323b684079ca4d9e1dd93a740d9b2429aae3b1",
+            "bytes": 617488
+          },
+          {
+            "name": "joiner.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/resolve/572aaf4e2e0c603c3fc2a574d096e755a178faa1/joiner.onnx",
+            "sha256": "d406f616736350e2a7df3e39398b78eb2fc1a2ca6973a19d3853fa3227e25b52",
+            "bytes": 336817
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/resolve/572aaf4e2e0c603c3fc2a574d096e755a178faa1/tokens.txt",
+            "sha256": "396dbeb5f4858875690716084f54e90d339679d0ba3e6b5b584f3d7589254d2d",
+            "bytes": 6310
+          }
+        ],
+        "tts": [
+          {
+            "name": "en_US-ljspeech-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-en_US-ljspeech-medium/resolve/34f390d13b9edbaa30c339127de0f9c4c5948c90/en_US-ljspeech-medium.onnx",
+            "sha256": "8ceba58a4b540d4e7e7e24ad079cf0d92762a4fd334e059f12940787c6c37b3d",
+            "bytes": 63531507
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-en_US-ljspeech-medium/resolve/34f390d13b9edbaa30c339127de0f9c4c5948c90/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      }
+    },
+    {
+      "lang": "es",
+      "name": "Español",
+      "version": 1,
+      "components": {
+        "asr": [
+          {
+            "name": "encoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/20cf7a4921613397841d31168796cade5b866585/encoder.onnx",
+            "sha256": "2d9f5ef87d1a5257f8a6687e21501c56f3aa2fcbfcfab9364dcc4ce4e06ae81b",
+            "bytes": 154878102
+          },
+          {
+            "name": "decoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/20cf7a4921613397841d31168796cade5b866585/decoder.onnx",
+            "sha256": "d4ce176b94b25f7acc88717bc3f704fcf5d6e131aaac2e0cabab3885541181ee",
+            "bytes": 617488
+          },
+          {
+            "name": "joiner.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/20cf7a4921613397841d31168796cade5b866585/joiner.onnx",
+            "sha256": "dae35df88d676e320fcdb99217328e66dcf722bf11b0f2459e14ddb5b982ded5",
+            "bytes": 336817
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-es-kroko-2025-08-06/resolve/20cf7a4921613397841d31168796cade5b866585/tokens.txt",
+            "sha256": "1be5e0a58e05d06d327df4c6b7b5e4f8aba01da6981eb016fcaceafc6a56680f",
+            "bytes": 6385
+          }
+        ],
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.esen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a55a9cf2-8a8c-4942-a528-91e93d081746.bin",
+            "sha256": "e2610211d3b9577d012638fe7e7e74ed7b4b708ce96b9e792e67c282a6492daa",
+            "bytes": 4636248
+          },
+          {
+            "name": "model.esen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d7256ea9-7731-4f15-866c-62998eef93b9.bin",
+            "sha256": "4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.esen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8695cc3d-7897-4c29-808b-bc983a93d1cd.spm",
+            "sha256": "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad",
+            "bytes": 816054
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enes.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/1834a61e-0331-4c4a-bbc0-dda02afa8188.bin",
+            "sha256": "7d51237c0a07027dcd61643cfbbb0f8c48597d19907ef53d2cae9d6bec2cf25c",
+            "bytes": 4198436
+          },
+          {
+            "name": "model.enes.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a4ba0e94-16de-4058-9a44-5bbbbb3c8640.bin",
+            "sha256": "3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enes.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/170634fd-511a-4a28-b723-0a1025c67feb.spm",
+            "sha256": "5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad",
+            "bytes": 816054
+          }
+        ],
+        "tts": [
+          {
+            "name": "es_ES-davefx-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/es_ES-davefx-medium.onnx",
+            "sha256": "329fc723ef304f8688df9ef819eea169a4181f60a77f53e087b19dbca07b09f8",
+            "bytes": 63201422
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/tokens.txt",
+            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+            "bytes": 907
+          }
+        ]
+      }
+    }
+  ]
+}

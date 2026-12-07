@@ -1,0 +1,171 @@
+package app.voicetranslator.packs
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.security.MessageDigest
+
+class NotEnoughStorageException(val neededBytes: Long, val freeBytes: Long) :
+    IOException("Not enough storage: need $neededBytes bytes, $freeBytes free")
+
+class ChecksumMismatchException(fileName: String) : IOException("Checksum mismatch for $fileName")
+
+class InstallStoppedException : IOException("Install stopped")
+
+/**
+ * Downloads, checks and installs language packs into `packsDir/<lang>/<component>/<file>`.
+ *
+ * Layout under [packsDir]:
+ * - `.staging/<lang>-v<version>/` files being downloaded. Kept between runs so a download
+ *   can resume after the app or phone restarts.
+ * - `<lang>/` an installed pack, only once it is listed in installed.json.
+ * - `.trash/` folders on their way out, emptied by [cleanUp].
+ *
+ * A pack only appears in `<lang>/` through one folder rename after every file has passed its
+ * sha256 check, so there is never a half-installed pack (CLAUDE.md rule 3).
+ */
+class PackInstaller(
+    private val packsDir: File,
+    private val installed: InstalledPacks,
+    private val downloader: Downloader,
+    private val freeBytes: () -> Long = { packsDir.apply { mkdirs() }.usableSpace },
+) {
+    private val stagingRoot = File(packsDir, ".staging")
+    private val trashRoot = File(packsDir, ".trash")
+    private val lock = Any()
+
+    /**
+     * Installs [pack], resuming any earlier partial download.
+     * [onProgress] receives (bytes done, total bytes). [isStopped] is polled while downloading.
+     */
+    fun install(
+        pack: PackEntry,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        isStopped: () -> Boolean = { false },
+    ) {
+        val staging = File(stagingRoot, "${pack.lang}-v${pack.version}")
+        // Partial downloads of an older catalog version of this pack can never be finished.
+        stagingRoot.listFiles()
+            ?.filter { it.name.startsWith("${pack.lang}-v") && it != staging }
+            ?.forEach { it.deleteRecursively() }
+
+        val files = pack.components.flatMap { (component, list) -> list.map { File(staging, component) to it } }
+        fun doneBytes() = files.sumOf { (dir, f) ->
+            val target = File(dir, f.name)
+            if (target.exists()) target.length() else File(dir, f.name + ".part").length()
+        }
+
+        val total = pack.totalBytes
+        val remaining = total - doneBytes()
+        // Room for the new files plus a margin, so the phone is not filled to the last byte.
+        val needed = remaining + STORAGE_MARGIN
+        val free = freeBytes()
+        if (free < needed) throw NotEnoughStorageException(needed, free)
+
+        var reported = doneBytes()
+        onProgress(reported, total)
+        for ((dir, f) in files) {
+            dir.mkdirs()
+            val target = File(dir, f.name)
+            if (target.exists() && target.length() == f.bytes) continue // checked before it was renamed
+            target.delete()
+            val part = File(dir, f.name + ".part")
+            download(f, part, isStopped) { delta ->
+                reported += delta
+                onProgress(reported, total)
+            }
+            if (sha256(part) != f.sha256) {
+                part.delete()
+                throw ChecksumMismatchException(f.name)
+            }
+            if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
+        }
+
+        // Locked: cleanUp() must not see the moved folder before installed.json lists it.
+        synchronized(lock) {
+            val finalDir = File(packsDir, pack.lang)
+            if (finalDir.exists()) moveToTrash(finalDir) // an older version being updated
+            if (!staging.renameTo(finalDir)) throw IOException("could not move ${pack.lang} into place")
+            installed.put(InstalledPacks.Entry(pack.lang, pack.version))
+            cleanUp()
+        }
+    }
+
+    /** Removes an installed pack and frees its storage. English cannot be removed. */
+    fun delete(lang: String) = synchronized(lock) {
+        require(lang != HUB_LANGUAGE) { "English is the hub language and cannot be deleted" }
+        // Unlist first: if the app dies halfway, the folder is then only an unlisted leftover.
+        installed.remove(lang)
+        File(packsDir, lang).takeIf { it.exists() }?.let(::moveToTrash)
+        discardStaging(lang)
+        cleanUp()
+    }
+
+    /** Throws away a partial download, for example when the user cancels it. */
+    fun discardStaging(lang: String) {
+        stagingRoot.listFiles()?.filter { it.name.startsWith("$lang-v") }?.forEach { it.deleteRecursively() }
+    }
+
+    /** Empties the trash and removes pack folders that installed.json does not list. */
+    fun cleanUp() = synchronized(lock) {
+        trashRoot.deleteRecursively()
+        val listed = installed.read().map { it.lang }.toSet()
+        packsDir.listFiles()
+            ?.filter { it.isDirectory && !it.name.startsWith(".") && it.name !in listed }
+            ?.forEach { it.deleteRecursively() }
+    }
+
+    private fun moveToTrash(dir: File) {
+        trashRoot.mkdirs()
+        val dest = File(trashRoot, "${dir.name}-${System.nanoTime()}")
+        if (!dir.renameTo(dest)) dir.deleteRecursively()
+    }
+
+    private fun download(f: PackFile, part: File, isStopped: () -> Boolean, onBytes: (Long) -> Unit) {
+        var offset = part.length()
+        if (offset >= f.bytes) {
+            // Already full length but not yet checked (or too long): start over to be safe.
+            onBytes(-offset)
+            part.delete()
+            offset = 0
+        }
+        downloader.open(f.url, offset).use { dl ->
+            if (dl.startsAt != offset) {
+                // The server did not resume, so the file starts over from byte 0.
+                onBytes(-offset)
+                offset = 0
+            }
+            FileOutputStream(part, offset > 0).use { out ->
+                val buf = ByteArray(64 * 1024)
+                var written = offset
+                while (true) {
+                    if (isStopped()) throw InstallStoppedException()
+                    val n = dl.stream.read(buf)
+                    if (n < 0) break
+                    written += n
+                    if (written > f.bytes) throw IOException("${f.name} is larger than the catalog says")
+                    out.write(buf, 0, n)
+                    onBytes(n.toLong())
+                }
+                if (written != f.bytes) throw IOException("${f.name} ended early ($written of ${f.bytes} bytes)")
+            }
+        }
+    }
+
+    companion object {
+        const val STORAGE_MARGIN = 50L * 1024 * 1024
+
+        fun sha256(file: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(256 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return md.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
+}
