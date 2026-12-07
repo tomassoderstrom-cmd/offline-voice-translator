@@ -11,9 +11,17 @@ import kotlinx.coroutines.flow.Flow
 /** Speech to text. */
 interface SpeechInput {
     /** See [Listener.listen]. */
-    fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int = 0): Flow<Heard>
+    fun listen(
+        lang: String,
+        audio: Flow<FloatArray>,
+        silenceTimeoutSeconds: Int = 0,
+        detectAmong: List<String> = emptyList(),
+    ): Flow<Heard>
 
     suspend fun preload(lang: String)
+
+    /** Loads what automatic language detection needs, if it is installed. */
+    suspend fun preloadDetection() {}
 }
 
 /** Text to text. */

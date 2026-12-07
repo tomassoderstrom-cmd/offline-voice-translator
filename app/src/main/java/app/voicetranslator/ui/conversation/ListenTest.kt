@@ -79,6 +79,8 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker, micTimeou
                         is Heard.Partial -> partial = heard.text
                         is Heard.Final -> { finals = finals + heard.text; partial = "" }
                         is Heard.SilenceTimeout -> info = "Mic turned off after ${heard.seconds} s of silence."
+                        // This tool listens in one chosen language, without detection.
+                        is Heard.Language, is Heard.NotUnderstood -> Unit
                     }
                 }
             } catch (e: PackUnavailableException) {

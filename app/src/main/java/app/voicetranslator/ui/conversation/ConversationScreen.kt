@@ -146,11 +146,12 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     var missing by remember { mutableStateOf<PackUnavailableException?>(null) }
     var checks by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks++ }
-    LaunchedEffect(checks, gender, state.notice) {
+    val autoDetect by app.settings.autoDetect.collectAsStateWithLifecycle()
+    LaunchedEffect(checks, gender, autoDetect, state.notice) {
         missing = withContext(Dispatchers.IO) {
             findMissingPack(
                 app.packManager.packsDir, app.packManager.installedPacks,
-                listOf(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR)), gender,
+                listOf(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR)), gender, detection = autoDetect,
             )
         }
     }
@@ -423,6 +424,7 @@ private fun MiddleBar(
             }
             is Notice.MicProblem -> "Could not use the microphone: ${n.detail}. Another app may be using it."
             Notice.LowMemory -> "The phone ran out of memory. Close other apps and tap Speak again."
+            Notice.NotUnderstood -> "That was not ${ownerName("en")} or ${ownerName("es")}, so it was not translated."
             is Notice.Failed -> "Something went wrong: ${n.detail}"
         }
         notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }

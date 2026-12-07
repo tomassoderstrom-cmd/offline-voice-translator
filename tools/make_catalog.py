@@ -66,6 +66,12 @@ def silero_vad():
              "sha256": a["digest"].removeprefix("sha256:"), "bytes": a["size"]}]
 
 
+def whisper_lid():
+    """Whisper tiny (MIT), which tells which language is spoken (added in M7). Only the
+    encoder and decoder are needed for language identification, not the tokens."""
+    return hf("csukuangfj/sherpa-onnx-whisper-tiny", ["tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx"])
+
+
 def voice(gender, piper_name, speaker=0):
     """Links a gender to a voice component. The component is named voice_<speaker name>."""
     return {"gender": gender, "component": "voice_" + piper_name.split("-")[1],
@@ -77,11 +83,13 @@ catalog = {
     "version": 1,
     "packs": [
         # English is always installed, so it carries what every language shares:
-        # the espeak data for the voices and the VAD model that detects pauses.
-        {"lang": "en", "name": "English", "version": 3,
+        # the espeak data for the voices, the VAD model that detects pauses and the
+        # language identification model.
+        {"lang": "en", "name": "English", "version": 4,
          "components": {"asr": asr("en"),
                         "espeak": espeak_data(),
                         "vad": silero_vad(),
+                        "lid": whisper_lid(),
                         "voice_ljspeech": tts("en_US-ljspeech-medium"),
                         "voice_norman": tts("en_US-norman-medium")},
          "voices": [voice("female", "en_US-ljspeech-medium"),

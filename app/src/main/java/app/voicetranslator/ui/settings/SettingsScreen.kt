@@ -17,6 +17,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -79,6 +80,20 @@ fun SettingsScreen() {
                 60 -> "1 min"
                 else -> "$seconds s"
             }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        val autoDetect by settings.autoDetect.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Detect language automatically", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Hears which language each sentence is in, so anyone can speak next. " +
+                        "Off: the phone expects the other person to answer.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Switch(checked = autoDetect, onCheckedChange = settings::setAutoDetect, modifier = Modifier.padding(start = 12.dp))
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))

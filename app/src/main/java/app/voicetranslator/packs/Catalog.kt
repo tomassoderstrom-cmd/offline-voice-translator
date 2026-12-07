@@ -85,6 +85,15 @@ data class PackEntry(
 
     fun voice(gender: Gender): Voice? = voices.firstOrNull { it.gender == gender.id }
 
+    /**
+     * Bytes to download to get from [installed] (the version on the phone, or null) to this one.
+     * Components whose files are unchanged are copied instead (see PackInstaller), so an update
+     * that adds one model only downloads that model.
+     */
+    fun downloadBytesFrom(installed: PackEntry?): Long = components
+        .filter { (component, files) -> sameFiles(installed?.components?.get(component), files) != true }
+        .values.sumOf { files -> files.sumOf { it.bytes } }
+
     /** Saves this description as `pack.json` inside an (installing) pack folder. */
     fun writeTo(packDir: File) {
         File(packDir, PACK_FILE).writeText(json.encodeToString(serializer(), this))
@@ -122,3 +131,13 @@ data class PackFile(
 }
 
 const val HUB_LANGUAGE = "en"
+
+/**
+ * True if two versions of a component hold the same files (name, checksum, size, unpacking).
+ * The URL is not compared: it may change (a new mirror) without the file changing.
+ */
+fun sameFiles(a: List<PackFile>?, b: List<PackFile>?): Boolean? {
+    if (a == null || b == null) return null
+    fun content(files: List<PackFile>) = files.map { listOf(it.name, it.sha256, it.bytes, it.unzip) }.toSet()
+    return content(a) == content(b)
+}

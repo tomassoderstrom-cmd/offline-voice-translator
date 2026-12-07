@@ -24,6 +24,13 @@ class SetupDownloadTest {
     }
 
     @Test
+    fun anUpdateShowsOnlyWhatWillBeDownloaded() {
+        val update = es(Status.Installed(updateAvailable = true)).copy(downloadBytes = 100)
+        val d = setupDownload(listOf(en(Status.Installed(false)), update), langs)
+        assertEquals(SetupDownload.Ready(listOf("es"), listOf("Español"), 100, update = true), d)
+    }
+
+    @Test
     fun progressIsCombinedOverEveryPackBeingFetched() {
         val d = setupDownload(listOf(en(Status.Downloading(50, 200)), es(Status.WaitingForNetwork)), langs)
         assertEquals(SetupDownload.InProgress(done = 50, total = 500, waitingForNetwork = false), d)

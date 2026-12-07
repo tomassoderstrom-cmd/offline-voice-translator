@@ -2,6 +2,43 @@
 
 ## M7: Automatic language detection (in progress)
 
+### Built (2026-12-07)
+
+**What was done**
+- **Model:** Whisper tiny is the new `lid` component of the English pack (version 4). The update
+  downloads only that component (103 MB); the rest of the pack is copied. The one-button card
+  now shows the real download size ("Update English (103 MB)", not the whole pack's 311 MB).
+- **Listener:** each sentence starts in the expected language, so captions appear at once. Its
+  audio is kept and its language checked after 1.5 s, then every 1.5 s more. If a check names the
+  other language, the kept audio goes to that recognizer, which catches up (`Heard.Language`).
+  At the end the whole sentence is checked once more, unless two checks in a row already agreed
+  and the last one covered 3 s or more (that check would delay the translation).
+- **Rules from the spike:** Portuguese, Galician, Catalan and Italian count as Spanish. Under
+  1.5 s nothing is checked (expected side). A sentence in neither language of 2 s or more is
+  dropped with a note: "That was not English or Español, so it was not translated."
+- **Pipeline:** a sentence belongs to the side whose language was heard, so the same person
+  can speak twice in a row. A tap on a side mid-conversation forces that language for its next
+  sentence.
+- **Settings:** *Detect language automatically*, on by default. Off brings back the old
+  turn-taking and does not need the new model.
+- 138 unit tests pass (fake detector and recognizers).
+
+**Measured on the phone (demo conversation, 4 sentences, short 0.5 s pause)**
+- Every sentence went to the right side. One Spanish start was named Russian at 1.5 s and put
+  right by the next check.
+- One check: 0.22-0.36 s. Loading the detector: 1.0 s (with the other models, before listening).
+- End of speech to translation: 0.88 / 1.11 / 1.33 / 1.43 s, median about 1.2 s (target 1.5 s).
+  Before skipping settled end checks it was 0.3-0.45 s more per sentence.
+
+**Still to do:** the done-when test with two people (below).
+
+**How to test (done when)**
+1. Settings: *Detect language automatically* on. Conversation: tap Speak.
+2. Talk in any order for 20 sentences, including one person twice in a row. Each sentence of
+   2 s or more should appear on its speaker's half and be spoken to the other person.
+3. Say something in Swedish (2 s or more): usually a note, no translation.
+4. `adb logcat -s PIPE` shows each check (`lid detected=...`) and the turn timings.
+
 ### Spike (2026-12-07)
 
 **Setup:** a throwaway app (`spike.lid`, outside the repo) ran Whisper tiny language ID on the

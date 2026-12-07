@@ -27,6 +27,16 @@ sealed interface Heard {
 
     /** Nobody spoke for the silence timeout, so listening stopped (the flow ends after this). */
     data class SilenceTimeout(val seconds: Int) : Heard
+
+    /**
+     * With language detection: the sentence being heard is in [lang] from now on, so the
+     * partials and final that follow are in [lang]. Also sent when a new sentence starts back
+     * in the expected language after one in the other.
+     */
+    data class Language(val lang: String) : Heard
+
+    /** With language detection: a sentence in neither language ([detected]) was dropped. */
+    data class NotUnderstood(val detected: String) : Heard
 }
 
 /**
@@ -39,6 +49,7 @@ class Listener(
     private val installed: InstalledPacks,
     private val createEngine: (AsrFiles) -> AsrEngine,
     private val createPauseDetector: (File) -> PauseDetector,
+    private val createDetector: (File) -> LanguageDetector = { WhisperLanguageDetector(it) },
     @OptIn(ExperimentalCoroutinesApi::class)
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val clock: () -> Long = System::nanoTime,
@@ -50,6 +61,9 @@ class Listener(
     private val engines = mutableMapOf<String, Loaded>()
     private val mutex = Mutex()
 
+    /** Loaded once, on first use, and kept like the recognizers. */
+    private var detector: LanguageDetector? = null
+
     /**
      * Recognizes [audio] (16 kHz chunks) in [lang]. Emits a [Heard.Partial] whenever the text
      * changes and a [Heard.Final] after each pause. When [audio] ends (mic off), the last
@@ -58,39 +72,130 @@ class Listener(
      * If nobody speaks for [silenceTimeoutSeconds] (counted from the start or from the last
      * speech), listening stops by itself with [Heard.SilenceTimeout]. 0 means never. Silence
      * is measured in audio time, so it does not depend on how fast the phone decodes.
+     *
+     * With [detectAmong] (two or more languages, M7), each sentence starts in [lang] but its
+     * language is checked as it goes (see [CHECK_EVERY_SAMPLES]). If it is another of
+     * [detectAmong], its audio so far goes to that language's recognizer ([Heard.Language]).
+     * A sentence in none of them is dropped ([Heard.NotUnderstood]).
      */
-    override fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int): Flow<Heard> = flow {
+    override fun listen(
+        lang: String,
+        audio: Flow<FloatArray>,
+        silenceTimeoutSeconds: Int,
+        detectAmong: List<String>,
+    ): Flow<Heard> = flow {
         mutex.withLock {
-            val engine = engineFor(AsrFiles.resolve(packsDir, installed, lang))
+            val expectedEngine = engineFor(AsrFiles.resolve(packsDir, installed, lang))
+            // Both recognizers must be there before the first word, so a switch never waits on a load.
+            val others = if (detectAmong.size > 1) detectAmong.filter { it != lang } else emptyList()
+            others.forEach { engineFor(AsrFiles.resolve(packsDir, installed, it)) }
+            val lid = if (others.isEmpty()) null else detectorOrNull()
             val pauses = createPauseDetector(SileroPauseDetector.modelFile(packsDir, installed))
+            var engine = expectedEngine
+            var current = lang
             var stream = engine.newStream()
             try {
                 var text = ""
                 var audioNanos = 0L // audio given to the recognizer in the current utterance
                 var decodeNanos = 0L // time spent decoding it
 
+                // The sentence's audio, kept for language checks and for a switch of recognizer.
+                val kept = ArrayList<FloatArray>()
+                var keptSamples = 0
+                var nextCheck = CHECK_EVERY_SAMPLES
+                var checkedSamples = 0
+                var verdict: String? = lang // the last check's answer: one of detectAmong, or null for neither
+                var detected = lang
+                var checks = 0
+                // Two checks in a row agreed, the last on enough speech: no need to check at the end.
+                var settled = false
+
+                fun check() {
+                    val all = FloatArray(keptSamples)
+                    var at = 0
+                    for (c in kept) { c.copyInto(all, at); at += c.size }
+                    val t = clock()
+                    detected = lid!!.detect(all)
+                    val before = verdict
+                    verdict = conversationLanguage(detected, detectAmong)
+                    checks++
+                    settled = checks >= 2 && verdict == before && verdict != null && keptSamples >= SETTLED_SAMPLES
+                    checkedSamples = keptSamples
+                    log(
+                        "lid detected=$detected -> ${verdict ?: "neither"} audio=${keptSamples * 1000L / SAMPLE_RATE}ms " +
+                            "took=${(clock() - t) / 1_000_000}ms",
+                    )
+                }
+
+                // Hands the sentence to [to]'s recognizer, which catches up on the kept audio.
+                suspend fun switchTo(to: String) {
+                    stream.close()
+                    engine = engineFor(AsrFiles.resolve(packsDir, installed, to))
+                    current = to
+                    stream = engine.newStream()
+                    kept.forEach(stream::accept)
+                    emit(Heard.Language(to))
+                    text = stream.decode()
+                    if (text.isNotEmpty()) emit(Heard.Partial(text))
+                }
+
+                suspend fun checkAndMaybeSwitch() {
+                    check()
+                    verdict?.let { if (it != current) switchTo(it) }
+                }
+
+                // Gets ready for the next utterance, which starts in the expected language again.
+                suspend fun resetUtterance(more: Boolean) {
+                    if (more) {
+                        stream.close()
+                        if (current != lang) {
+                            engine = expectedEngine
+                            current = lang
+                            emit(Heard.Language(lang))
+                        }
+                        stream = engine.newStream()
+                    }
+                    text = ""
+                    audioNanos = 0
+                    decodeNanos = 0
+                    kept.clear()
+                    keptSamples = 0
+                    nextCheck = CHECK_EVERY_SAMPLES
+                    checkedSamples = 0
+                    verdict = lang
+                    detected = lang
+                    checks = 0
+                    settled = false
+                }
+
                 // Ends the utterance: makes the model emit its last words, and if more audio can
                 // follow, starts a new stream for the next utterance.
                 suspend fun finishUtterance(reason: String, more: Boolean) {
                     if (audioNanos == 0L) return // the recognizer heard nothing, so there is nothing to finish
                     val t = clock()
-                    val final = stream.finish()
-                    val finishNanos = clock() - t
-                    if (more) {
-                        stream.close()
-                        stream = engine.newStream()
+                    if (lid != null && keptSamples >= CHECK_EVERY_SAMPLES) {
+                        // A last check on the whole sentence, unless the language is settled or little
+                        // was added since the previous check. It delays the translation by its run time.
+                        if (!settled && keptSamples - checkedSamples >= FINAL_CHECK_MIN_NEW_SAMPLES) checkAndMaybeSwitch()
+                        if (verdict == null && keptSamples >= DROP_MIN_SAMPLES) {
+                            log("lid dropped detected=$detected audio=${keptSamples * 1000L / SAMPLE_RATE}ms reason=$reason")
+                            emit(Heard.NotUnderstood(detected))
+                            resetUtterance(more)
+                            return
+                        }
                     }
+                    val final = stream.finish()
+                    // Includes the last language check, which also delays the translation.
+                    val finishNanos = clock() - t
                     if (final.isNotEmpty()) {
                         if (final != text) emit(Heard.Partial(final))
                         log(
-                            "asr final lang=$lang reason=$reason chars=${final.length} audio=${audioNanos / 1_000_000}ms " +
+                            "asr final lang=$current reason=$reason chars=${final.length} audio=${audioNanos / 1_000_000}ms " +
                                 "decode=${(decodeNanos + finishNanos) / 1_000_000}ms finish=${finishNanos / 1_000_000}ms",
                         )
                         emit(Heard.Final(final).also { it.finishMillis = finishNanos / 1_000_000 })
                     }
-                    text = ""
-                    audioNanos = 0
-                    decodeNanos = 0
+                    resetUtterance(more)
                 }
 
                 val timeoutNanos = silenceTimeoutSeconds * 1_000_000_000L
@@ -114,14 +219,20 @@ class Listener(
                             val earlier = preRoll.removeFirst()
                             stream.accept(earlier)
                             audioNanos += earlier.size * 1_000_000_000L / SAMPLE_RATE
+                            if (lid != null) { kept += earlier; keptSamples += earlier.size }
                         }
                         preRollSamples = 0
                         stream.accept(chunk)
                         audioNanos += chunkNanos
+                        if (lid != null) { kept += chunk; keptSamples += chunk.size }
                         val now = stream.decode()
                         if (now != text) {
                             text = now
                             emit(Heard.Partial(now))
+                        }
+                        if (lid != null && keptSamples >= nextCheck) {
+                            checkAndMaybeSwitch()
+                            nextCheck = keptSamples + CHECK_EVERY_SAMPLES
                         }
                     } else {
                         preRoll.addLast(chunk)
@@ -148,6 +259,27 @@ class Listener(
         }
     }.flowOn(dispatcher)
 
+    /** The language detector, loaded on first use; null if the English pack has no model for it. */
+    private fun detectorOrNull(): LanguageDetector? {
+        detector?.let { return it }
+        val dir = WhisperLanguageDetector.modelDir(packsDir, installed)
+        if (dir == null) {
+            log("lid unavailable: the English pack has no language model; listening without detection")
+            return null
+        }
+        val t = clock()
+        return createDetector(dir).also {
+            detector = it
+            log("lid loaded in ${(clock() - t) / 1_000_000}ms")
+        }
+    }
+
+    /** Loads the language detector now, so the first check is not delayed by it. */
+    override suspend fun preloadDetection() = mutex.withLock {
+        withContext(dispatcher) { detectorOrNull() }
+        Unit
+    }
+
     /** Loads [lang]'s model now, so the first words are not delayed by it. */
     override suspend fun preload(lang: String) = mutex.withLock {
         withContext(dispatcher) { engineFor(AsrFiles.resolve(packsDir, installed, lang)) }
@@ -172,5 +304,23 @@ class Listener(
          * one 100 ms mic chunk plus margin, so the first sound of a word is not cut off.
          */
         const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 6 / 10
+
+        /**
+         * The language is checked after this much speech and again each time this much more has
+         * been heard. Under it, a sentence is too short to judge (spike: 1 s was often wrong).
+         */
+        const val CHECK_EVERY_SAMPLES = SAMPLE_RATE * 3 / 2
+
+        /**
+         * Two agreeing checks, the last on at least this much speech, settle the language (spike:
+         * from 3 s on, Spanish and English were never mixed up), so the end check is skipped.
+         */
+        const val SETTLED_SAMPLES = SAMPLE_RATE * 3
+
+        /** At the end, the whole sentence is checked again if at least this much is new. */
+        const val FINAL_CHECK_MIN_NEW_SAMPLES = SAMPLE_RATE / 2
+
+        /** A sentence in neither language is only dropped when it is this long (spike: from 2 s on). */
+        const val DROP_MIN_SAMPLES = SAMPLE_RATE * 2
     }
 }

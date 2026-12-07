@@ -21,11 +21,15 @@ class ListenerTest {
     private lateinit var packsDir: File
     private lateinit var installed: InstalledPacks
 
-    private fun installFake(lang: String, version: Int = 1, complete: Boolean = true, vad: Boolean = true) {
+    private fun installFake(lang: String, version: Int = 1, complete: Boolean = true, vad: Boolean = true, lid: Boolean = true) {
         val dir = File(packsDir, "$lang/asr").apply { mkdirs() }
         val names = listOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
         (if (complete) names else names.drop(1)).forEach { File(dir, it).writeText("x") }
         if (lang == "en" && vad) File(packsDir, "en/vad").mkdirs().also { File(packsDir, "en/vad/silero_vad.onnx").writeText("x") }
+        if (lang == "en" && lid) {
+            File(packsDir, "en/lid").mkdirs()
+            listOf("tiny-encoder.int8.onnx", "tiny-decoder.int8.onnx").forEach { File(packsDir, "en/lid/$it").writeText("x") }
+        }
         installed.put(InstalledPacks.Entry(lang, version))
     }
 
@@ -82,14 +86,39 @@ class ListenerTest {
         override fun close() { closed = true }
     }
 
+    /**
+     * Names the language by the word codes in the audio: 1-99 English, 101-199 Spanish,
+     * 201-299 Swedish, 301+ Portuguese. The most common one wins; no words means English.
+     */
+    private class FakeDetector : LanguageDetector {
+        val checkedSeconds = mutableListOf<Double>()
+        var closed = false
+        override fun detect(samples: FloatArray): String {
+            checkedSeconds += samples.size / 16_000.0
+            val codes = (samples.indices step 1_600).map { samples[it].toInt() }.filter { it > 0 }
+            return codes.groupingBy {
+                when {
+                    it < 100 -> "en"
+                    it < 200 -> "es"
+                    it < 300 -> "sv"
+                    else -> "pt"
+                }
+            }.eachCount().maxByOrNull { it.value }?.key ?: "en"
+        }
+        override fun close() { closed = true }
+    }
+
     private val engines = mutableListOf<FakeEngine>()
+    private val enginesByLang = mutableMapOf<String, FakeEngine>()
+    private val detectors = mutableListOf<FakeDetector>()
     private val pauseDetectors = mutableListOf<FakePauses>()
     private val logs = mutableListOf<String>()
 
     private fun listener(scheduler: TestCoroutineScheduler) = Listener(
         packsDir, installed,
-        createEngine = { FakeEngine().also(engines::add) },
+        createEngine = { files -> FakeEngine().also { engines += it; enginesByLang[files.lang] = it } },
         createPauseDetector = { FakePauses().also(pauseDetectors::add) },
+        createDetector = { FakeDetector().also(detectors::add) },
         dispatcher = StandardTestDispatcher(scheduler),
         log = { logs += it },
     )
@@ -99,6 +128,9 @@ class ListenerTest {
         flowOf(*codes.map { FloatArray(1_600).apply { this[0] = it.toFloat() } }.toTypedArray())
 
     private fun silence(seconds: Int) = IntArray(seconds * 10)
+
+    /** [chunks] of 100 ms of words with [code] (see [FakeDetector] for the languages). */
+    private fun words(code: Int, chunks: Int) = IntArray(chunks) { code }
 
     @Test
     fun partialsGrowAndAPauseMakesThemFinal() = runTest {
@@ -279,5 +311,127 @@ class ListenerTest {
         // Noise 1 s before speech is outside the 0.6 s kept, so it is not heard.
         val heard = listener(testScheduler).listen("en", audio(-3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, -1)).toList()
         assertEquals(Heard.Final("w1"), heard.filterIsInstance<Heard.Final>().single())
+    }
+
+    // ---- Automatic language detection (M7) ----
+
+    private val both = listOf("en", "es")
+
+    @Test
+    fun spanishHeardWhileExpectingEnglishMovesToTheSpanishRecognizer() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(101, 20), -1), detectAmong = both).toList()
+        val switch = heard.indexOf(Heard.Language("es"))
+        assertTrue("switched: $heard", switch > 0)
+        // Before the check the English recognizer was showing captions; after it, the Spanish one.
+        assertTrue(heard.take(switch).all { it is Heard.Partial })
+        assertEquals(Heard.Final(List(20) { "w101" }.joinToString(" ")), heard.filterIsInstance<Heard.Final>().single())
+        // The Spanish recognizer heard the whole sentence, from the first word.
+        assertEquals(20, enginesByLang.getValue("es").streams.first().words.size)
+        assertTrue(logs.any { it.startsWith("lid detected=es -> es") })
+    }
+
+    @Test
+    fun theLanguageIsCheckedAfterOnePointFiveSecondsThenAsTheSentenceGrows() = runTest {
+        installFake("en"); installFake("es")
+        listener(testScheduler).listen("en", audio(*words(1, 50), -1), detectAmong = both).toList()
+        // Two checks agreed by 3 s, so the language is settled and there is no check at the end
+        // (it would delay the translation).
+        assertEquals(listOf(1.5, 3.0, 4.5), detectors.single().checkedSeconds)
+    }
+
+    @Test
+    fun whenChecksDisagreeTheWholeSentenceIsCheckedAtTheEnd() = runTest {
+        installFake("en"); installFake("es")
+        // Starts with something that sounds Swedish, then English.
+        listener(testScheduler).listen("en", audio(*words(201, 10), *words(1, 30), -1), detectAmong = both).toList()
+        assertEquals(listOf(1.5, 3.0, 4.0), detectors.single().checkedSeconds)
+    }
+
+    @Test
+    fun aSentenceUnderThreeSecondsIsCheckedAgainAtTheEnd() = runTest {
+        installFake("en"); installFake("es")
+        listener(testScheduler).listen("en", audio(*words(1, 25), -1), detectAmong = both).toList()
+        assertEquals(listOf(1.5, 2.5), detectors.single().checkedSeconds)
+    }
+
+    @Test
+    fun noFinalCheckWhenAlmostNothingWasAddedSinceTheLastOne() = runTest {
+        installFake("en"); installFake("es")
+        listener(testScheduler).listen("en", audio(*words(1, 17), -1), detectAmong = both).toList()
+        assertEquals(listOf(1.5), detectors.single().checkedSeconds)
+    }
+
+    @Test
+    fun aShortReplyIsTooShortToJudgeAndStaysWithTheExpectedLanguage() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(101, 10), -1), detectAmong = both).toList()
+        assertTrue(heard.none { it is Heard.Language })
+        assertTrue(detectors.isEmpty() || detectors.single().checkedSeconds.isEmpty())
+        assertEquals(10, enginesByLang.getValue("en").streams.first().words.size)
+    }
+
+    @Test
+    fun aLanguageThatIsNeitherIsDroppedAndNotTranslated() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(201, 25), -1, 1, -1), detectAmong = both).toList()
+        assertTrue(heard.contains(Heard.NotUnderstood("sv")))
+        // Only the English sentence after it is final.
+        assertEquals(listOf(Heard.Final("w1")), heard.filterIsInstance<Heard.Final>())
+        assertTrue(logs.any { it.startsWith("lid dropped detected=sv") })
+    }
+
+    @Test
+    fun shortSpeechInAnotherLanguageIsNotDropped() = runTest {
+        installFake("en"); installFake("es")
+        // 1.8 s: long enough to check, too short to throw away.
+        val heard = listener(testScheduler).listen("en", audio(*words(201, 18), -1), detectAmong = both).toList()
+        assertTrue(heard.none { it is Heard.NotUnderstood })
+        assertEquals(1, heard.filterIsInstance<Heard.Final>().size)
+    }
+
+    @Test
+    fun portugueseCountsAsSpanish() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(301, 20), -1), detectAmong = both).toList()
+        assertTrue(heard.contains(Heard.Language("es")))
+    }
+
+    @Test
+    fun eachSentenceStartsWithTheExpectedLanguageAgain() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(101, 20), -1, *words(1, 5), -1), detectAmong = both).toList()
+        // After the Spanish sentence, the listener announces it is back on English.
+        val finals = heard.filterIsInstance<Heard.Final>()
+        assertEquals(2, finals.size)
+        assertEquals(Heard.Language("en"), heard[heard.indexOf(finals[0]) + 1])
+        assertEquals(5, enginesByLang.getValue("en").streams.last { it.words.isNotEmpty() }.words.size)
+    }
+
+    @Test
+    fun withoutDetectionNothingIsChecked() = runTest {
+        installFake("en"); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(101, 20), -1)).toList()
+        assertTrue(heard.none { it is Heard.Language })
+        assertTrue(detectors.isEmpty())
+    }
+
+    @Test
+    fun anEnglishPackWithoutTheDetectorStillListens() = runTest {
+        installFake("en", lid = false); installFake("es")
+        val heard = listener(testScheduler).listen("en", audio(*words(101, 20), -1), detectAmong = both).toList()
+        assertEquals(1, heard.filterIsInstance<Heard.Final>().size)
+        assertTrue(detectors.isEmpty())
+        assertTrue(logs.any { it.startsWith("lid unavailable") })
+    }
+
+    @Test
+    fun theDetectorIsLoadedOnceAndKept() = runTest {
+        installFake("en"); installFake("es")
+        val l = listener(testScheduler)
+        l.listen("en", audio(*words(1, 20), -1), detectAmong = both).toList()
+        l.listen("es", audio(*words(101, 20), -1), detectAmong = both).toList()
+        assertEquals(1, detectors.size)
+        assertTrue(!detectors.single().closed)
     }
 }

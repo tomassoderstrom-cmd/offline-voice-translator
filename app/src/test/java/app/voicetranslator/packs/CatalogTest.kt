@@ -111,6 +111,24 @@ class CatalogTest {
     }
 
     @Test
+    fun anUpdateOnlyDownloadsTheComponentsThatChanged() {
+        val old = Catalog.parse(catalog()).pack("en")!!
+        // The same pack with a new component and a changed file in an existing one.
+        val new = Catalog.parse(
+            catalog().replace(
+                """"asr": [""",
+                """"lid": [{"name": "m.onnx", "url": "https://x/m", "sha256": "$hash", "bytes": 100}], "asr": [""",
+            ),
+        ).pack("en")!!
+        assertEquals(100L, new.downloadBytesFrom(old))
+        assertEquals(new.totalBytes, new.downloadBytesFrom(null)) // nothing installed: all of it
+        assertEquals(0L, old.downloadBytesFrom(old))
+        // A new link to the same file is not a change (e.g. a mirror was added).
+        val moved = Catalog.parse(catalog(url = "https://elsewhere/y")).pack("en")!!
+        assertEquals(0L, moved.downloadBytesFrom(old))
+    }
+
+    @Test
     fun repositoryCatalogFileIsValid() {
         // The real catalog.json at the repository root, which the app downloads.
         val file = generateSequence(File("").absoluteFile) { it.parentFile }

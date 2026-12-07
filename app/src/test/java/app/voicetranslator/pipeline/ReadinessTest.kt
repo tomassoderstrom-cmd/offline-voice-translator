@@ -62,7 +62,28 @@ class ReadinessTest {
         installed = InstalledPacks(packsDir)
     }
 
-    private fun check() = findMissingPack(packsDir, installed, listOf("en", "es"), Gender.FEMALE)
+    private fun check(detection: Boolean = false) =
+        findMissingPack(packsDir, installed, listOf("en", "es"), Gender.FEMALE, detection)
+
+    private val englishWithDetector = english.copy(
+        version = 4,
+        components = english.components + ("lid" to listOf(f("tiny-encoder.int8.onnx"), f("tiny-decoder.int8.onnx"))),
+    )
+
+    @Test
+    fun `with language detection on, an English pack without its model needs an update`() {
+        installFake(english); installFake(spanish())
+        assertNull(check(detection = false))
+        val e = check(detection = true)
+        assertEquals("en", e?.lang)
+        assertEquals(PackUnavailableException.Reason.PACK_OUTDATED, e?.reason)
+    }
+
+    @Test
+    fun `with language detection on, an English pack with its model is ready`() {
+        installFake(englishWithDetector); installFake(spanish())
+        assertNull(check(detection = true))
+    }
 
     @Test
     fun `ready when both packs are complete`() {

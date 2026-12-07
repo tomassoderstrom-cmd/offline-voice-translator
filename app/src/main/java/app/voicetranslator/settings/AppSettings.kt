@@ -80,7 +80,21 @@ class AppSettings(context: Context) {
         _pauseSeconds.value = seconds
     }
 
+    private val _autoDetect = MutableStateFlow(prefs.getBoolean(KEY_AUTO_DETECT, true))
+
+    /**
+     * Work out which language each sentence is in (M7), so it does not matter who speaks next.
+     * Off: the app expects the other person to answer, as before.
+     */
+    val autoDetect: StateFlow<Boolean> = _autoDetect
+
+    fun setAutoDetect(on: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_DETECT, on).apply()
+        _autoDetect.value = on
+    }
+
     companion object {
+        private const val KEY_AUTO_DETECT = "auto_detect"
         private const val KEY_PAUSE = "pause_seconds"
         /** Short (the M5 default), Medium, Long. */
         val PAUSE_CHOICES = listOf(0.5f, 0.8f, 1.2f)

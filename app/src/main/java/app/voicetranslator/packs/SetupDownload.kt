@@ -33,7 +33,7 @@ fun setupDownload(packs: List<PackState>, langs: List<String>): SetupDownload {
         var total = 0L
         for (p in toFetch) {
             val s = p.status
-            if (s is Status.Downloading) { done += s.done; total += s.total } else total += p.bytes
+            if (s is Status.Downloading) { done += s.done; total += s.total } else total += p.downloadBytes
         }
         return SetupDownload.InProgress(done, total, waitingForNetwork = running.none { it.status is Status.Downloading })
     }
@@ -44,7 +44,7 @@ fun setupDownload(packs: List<PackState>, langs: List<String>): SetupDownload {
     return SetupDownload.Ready(
         langs = toFetch.map { it.lang },
         names = toFetch.map { it.name },
-        bytes = toFetch.sumOf { it.bytes },
+        bytes = toFetch.sumOf { it.downloadBytes },
         update = toFetch.all { it.status is Status.Installed },
     )
 }

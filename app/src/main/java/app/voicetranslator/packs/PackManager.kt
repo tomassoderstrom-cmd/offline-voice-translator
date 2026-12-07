@@ -39,6 +39,8 @@ data class PackState(
     val bytes: Long,
     val isRemovable: Boolean,
     val status: Status,
+    /** What installing or updating would download; less than [bytes] for most updates. */
+    val downloadBytes: Long = bytes,
 ) {
     sealed interface Status {
         data object NotInstalled : Status
@@ -83,7 +85,11 @@ class PackManager(private val context: Context) {
             catalog.packs.mapIndexed { i, p ->
                 @Suppress("UNCHECKED_CAST")
                 val info = (array[i] as List<WorkInfo>).firstOrNull()
-                PackState(p.lang, p.name, p.totalBytes, p.isRemovable, status(p, installed[p.lang], info))
+                val onPhone = if (p.lang in installed) PackEntry.readFrom(File(packsDir, p.lang)) else null
+                PackState(
+                    p.lang, p.name, p.totalBytes, p.isRemovable, status(p, installed[p.lang], info),
+                    downloadBytes = p.downloadBytesFrom(onPhone),
+                )
             }
         }
     }.flowOn(Dispatchers.IO)

@@ -49,6 +49,7 @@ class TranslatorApp : Application() {
             gender = { settings.voiceGender.value },
             speed = { settings.speechSpeed.value },
             pauseSeconds = { settings.pauseSeconds.value },
+            autoDetect = { settings.autoDetect.value },
             silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
             scope = MainScope(),
         )

@@ -1,6 +1,7 @@
 package app.voicetranslator.pipeline
 
 import app.voicetranslator.packs.Gender
+import app.voicetranslator.packs.HUB_LANGUAGE
 import app.voicetranslator.packs.InstalledPacks
 import java.io.File
 
@@ -12,9 +13,19 @@ import java.io.File
  * The Conversation screen runs this before showing the Speak buttons, so a new user is told to
  * install a language instead of finding out after tapping.
  */
-fun findMissingPack(packsDir: File, installed: InstalledPacks, langs: List<String>, gender: Gender): PackUnavailableException? =
+fun findMissingPack(
+    packsDir: File,
+    installed: InstalledPacks,
+    langs: List<String>,
+    gender: Gender,
+    /** Automatic language detection is on, so its model (English pack, M7) is needed too. */
+    detection: Boolean = false,
+): PackUnavailableException? =
     try {
         SileroPauseDetector.modelFile(packsDir, installed)
+        if (detection && WhisperLanguageDetector.modelDir(packsDir, installed) == null) {
+            throw PackUnavailableException(PackUnavailableException.Reason.PACK_OUTDATED, HUB_LANGUAGE)
+        }
         for (lang in langs) {
             AsrFiles.resolve(packsDir, installed, lang)
             VoiceFiles.resolve(packsDir, installed, lang, gender)

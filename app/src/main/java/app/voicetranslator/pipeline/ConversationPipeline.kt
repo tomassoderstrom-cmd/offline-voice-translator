@@ -40,6 +40,9 @@ sealed interface Notice {
     data class MicProblem(val detail: String) : Notice
     data object LowMemory : Notice
     data class Failed(val detail: String) : Notice
+
+    /** A sentence in neither language was heard and not translated (M7). Gone after the next translation. */
+    data object NotUnderstood : Notice
 }
 
 data class ConversationState(
@@ -60,6 +63,10 @@ data class ConversationState(
  * is dropped while a translation plays and briefly after, so the app does not hear itself
  * (decision 3). Tapping a side switches to that person at any time, cancelling what is going on.
  * The mic turns off after the silence timeout.
+ *
+ * With [autoDetect] (M7), the listener also works out which language each sentence is in, so a
+ * sentence belongs to the side of the language heard, whoever was expected to speak. Tapping a
+ * side then forces that side's language for its next sentence.
  */
 class ConversationPipeline(
     private val languages: Map<Side, String>,
@@ -71,6 +78,7 @@ class ConversationPipeline(
     private val speed: () -> Float = { 1f },
     /** How long a silence ends a sentence (Settings); only used here to log the timing. */
     private val pauseSeconds: () -> Float = { SileroPauseDetector.PAUSE_SECONDS },
+    private val autoDetect: () -> Boolean = { false },
     private val silenceTimeoutSeconds: () -> Int,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::nanoTime,
@@ -158,6 +166,7 @@ class ConversationPipeline(
         val near = lang(Side.NEAR)
         val far = lang(Side.FAR)
         for (l in listOf(near, far)) input.preload(l)
+        if (autoDetect()) input.preloadDetection()
         translator.preload(near, far)
         translator.preload(far, near)
         for (l in listOf(near, far)) output.preload(l, gender())
@@ -166,7 +175,8 @@ class ConversationPipeline(
     }
 
     private sealed interface Outcome {
-        data class Said(val text: String, val finishMillis: Long) : Outcome
+        /** [side] is whose language the sentence was heard in. */
+        data class Said(val side: Side, val text: String, val finishMillis: Long) : Outcome
         data class Switched(val side: Side) : Outcome
         data object TimedOut : Outcome
         data object MicEnded : Outcome
@@ -184,18 +194,24 @@ class ConversationPipeline(
             mic.close()
         }
         var side = first
+        var forced = false // a tap mid-conversation: this side's language, without detection
         try {
             while (isActive) {
                 // Audio from before this turn (e.g. the end of the last one) is not for this listener.
                 while (mic.tryReceive().isSuccess) Unit
                 _state.update { it.copy(phase = Phase.LISTENING, listeningTo = side, partial = "", partialTranslation = "") }
 
-                when (val heard = orSwitch { listenTurn(side, mic) }) {
-                    is Outcome.Switched -> side = heard.side
+                val detect = autoDetect() && !forced
+                forced = false
+                when (val heard = orSwitch { listenTurn(side, mic, detect) }) {
+                    is Outcome.Switched -> {
+                        side = heard.side
+                        forced = true
+                    }
                     Outcome.TimedOut -> { notice(Notice.MicTimedOut(silenceTimeoutSeconds())); break }
                     Outcome.MicEnded -> break
                     is Outcome.Said -> {
-                        val next = translateAndSpeak(side, heard)
+                        val next = translateAndSpeak(heard.side, heard)
                         side = next
                     }
                     is Outcome.Done<*> -> error("unexpected")
@@ -206,15 +222,20 @@ class ConversationPipeline(
         }
     }
 
-    /** Listens to [side] until they finish a sentence, the mic times out, or the mic ends. */
-    private suspend fun listenTurn(side: Side, mic: Channel<FloatArray>): Outcome = coroutineScope {
-        val from = lang(side)
-        val to = lang(side.other)
+    /**
+     * Listens to [side] until someone finishes a sentence, the mic times out, or the mic ends.
+     * With [detect], the sentence may turn out to be the other side's language.
+     */
+    private suspend fun listenTurn(side: Side, mic: Channel<FloatArray>, detect: Boolean): Outcome = coroutineScope {
+        var speaker = side
         var liveJob: Job? = null
         var lastLive = 0L
         var result: Outcome = Outcome.MicEnded
+        val among = if (detect) listOf(lang(Side.NEAR), lang(Side.FAR)) else emptyList()
         val turn = launch {
-            input.listen(from, mic.receiveAsFlow(), silenceTimeoutSeconds()).collect { heard ->
+            input.listen(lang(side), mic.receiveAsFlow(), silenceTimeoutSeconds(), among).collect { heard ->
+                val from = lang(speaker)
+                val to = lang(speaker.other)
                 when (heard) {
                     is Heard.Partial -> {
                         _state.update { it.copy(partial = heard.text) }
@@ -232,11 +253,26 @@ class ConversationPipeline(
                         }
                     }
                     is Heard.Final -> {
-                        result = Outcome.Said(heard.text, heard.finishMillis)
+                        result = Outcome.Said(speaker, heard.text, heard.finishMillis)
                         liveJob?.cancel()
                         throw StopListening()
                     }
                     is Heard.SilenceTimeout -> result = Outcome.TimedOut
+                    is Heard.Language -> {
+                        val now = Side.entries.first { lang(it) == heard.lang }
+                        if (now != speaker) {
+                            log("language ${lang(speaker)}->${heard.lang}: the sentence moves to $now")
+                            speaker = now
+                            liveJob?.cancel()
+                            _state.update { it.copy(listeningTo = now, partial = "", partialTranslation = "") }
+                        }
+                    }
+                    is Heard.NotUnderstood -> {
+                        liveJob?.cancel()
+                        speaker = side
+                        _state.update { it.copy(listeningTo = side, partial = "", partialTranslation = "") }
+                        notice(Notice.NotUnderstood)
+                    }
                 }
             }
         }
@@ -273,6 +309,7 @@ class ConversationPipeline(
                 turns = it.turns + Turn(side, said.text, translation),
                 partial = "",
                 partialTranslation = "",
+                notice = it.notice.takeUnless { n -> n == Notice.NotUnderstood },
             )
         }
 

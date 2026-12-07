@@ -22,14 +22,20 @@ class ConversationPipelineTest {
      *   n > 0  the word "wn"
      *   -1     a pause: the words so far are final
      *   -9     the silence timeout runs out
+     *   -5/-6  language detection: the sentence is Spanish / English from here on
+     *   -7     language detection: the sentence was neither, and is dropped
      */
     private class FakeInput(private val missing: Set<String> = emptySet()) : SpeechInput {
         /** Every chunk the recognizer received, as (language, code). */
         val received = mutableListOf<Pair<String, Int>>()
         val listens = mutableListOf<String>()
+        /** The languages each listen was asked to tell apart (empty: no detection). */
+        val detects = mutableListOf<List<String>>()
+        var detectionPreloaded = false
 
-        override fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int): Flow<Heard> = flow {
+        override fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int, detectAmong: List<String>): Flow<Heard> = flow {
             listens += lang
+            detects += detectAmong
             val words = mutableListOf<String>()
             audio.transformWhile { chunk ->
                 val code = chunk[0].toInt()
@@ -43,6 +49,12 @@ class ConversationPipelineTest {
                     words.clear()
                 }
                 if (code == -9) emit(Heard.SilenceTimeout(silenceTimeoutSeconds))
+                if (code == -5) emit(Heard.Language("es"))
+                if (code == -6) emit(Heard.Language("en"))
+                if (code == -7) {
+                    words.clear()
+                    emit(Heard.NotUnderstood("sv"))
+                }
                 code != -9
             }.collect { emit(it) }
             if (words.isNotEmpty()) emit(Heard.Final(words.joinToString(" ")))
@@ -51,6 +63,8 @@ class ConversationPipelineTest {
         override suspend fun preload(lang: String) {
             if (lang in missing) throw PackUnavailableException(PackUnavailableException.Reason.PACK_NOT_INSTALLED, lang)
         }
+
+        override suspend fun preloadDetection() { detectionPreloaded = true }
     }
 
     private class FakeTranslator(private val millis: Long = 50) : TextTranslator {
@@ -86,6 +100,7 @@ class ConversationPipelineTest {
         val output: FakeOutput = FakeOutput(),
         speed: Float = 1f,
         pause: Float = 0.5f,
+        autoDetect: Boolean = false,
     ) {
         val mic = Channel<FloatArray>(Channel.UNLIMITED)
         val logs = mutableListOf<String>()
@@ -98,6 +113,7 @@ class ConversationPipelineTest {
             gender = { Gender.FEMALE },
             speed = { speed },
             pauseSeconds = { pause },
+            autoDetect = { autoDetect },
             silenceTimeoutSeconds = { 10 },
             scope = scope.backgroundScope,
             clock = { scope.testScheduler.currentTime * 1_000_000 },
@@ -356,5 +372,100 @@ class ConversationPipelineTest {
 
         rig.pipeline.clearHistory()
         assertTrue(rig.state.turns.isEmpty())
+    }
+
+    // ---- Automatic language detection (M7) ----
+
+    /** Lets a sentence finish, be translated and spoken, and the echo guard pass. */
+    private fun TestScope.finishTurn() {
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        advanceTimeBy(1400)
+        runCurrent()
+    }
+
+    @Test
+    fun `with detection on, each listen tells both languages apart and the detector is loaded first`() = runTest {
+        val rig = Rig(this, autoDetect = true)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertTrue(rig.input.detectionPreloaded)
+        assertEquals(listOf(listOf("en", "es")), rig.input.detects)
+    }
+
+    @Test
+    fun `with detection off, nothing is detected`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertTrue(!rig.input.detectionPreloaded)
+        assertEquals(listOf(emptyList<String>()), rig.input.detects)
+    }
+
+    @Test
+    fun `a sentence heard in the other language belongs to the other side`() = runTest {
+        val rig = Rig(this, autoDetect = true)
+        rig.pipeline.tap(Side.NEAR) // expecting English
+        runCurrent()
+        rig.say(1, -5)
+        runCurrent()
+        // The captions move to the Spanish speaker's half.
+        assertEquals(Side.FAR, rig.state.listeningTo)
+        rig.say(101, -1)
+        finishTurn()
+        assertEquals(Turn(Side.FAR, "w1 w101", "en:w1 w101"), rig.state.turns.single())
+        assertEquals("en:w1 w101" to "en", rig.output.spoken.single())
+        // The English speaker is expected next.
+        assertEquals(Side.NEAR, rig.state.listeningTo)
+        assertEquals(listOf("en", "en"), rig.input.listens)
+    }
+
+    @Test
+    fun `the same person can speak twice in a row`() = runTest {
+        val rig = Rig(this, autoDetect = true)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        finishTurn()
+        assertEquals(Side.FAR, rig.state.listeningTo) // Spanish expected next…
+        rig.say(-6, 2, -1) // …but the English speaker carries on
+        finishTurn()
+        assertEquals(listOf(Turn(Side.NEAR, "w1", "es:w1"), Turn(Side.NEAR, "w2", "es:w2")), rig.state.turns)
+        assertEquals(Side.FAR, rig.state.listeningTo)
+    }
+
+    @Test
+    fun `a sentence in neither language is not translated and says so`() = runTest {
+        val rig = Rig(this, autoDetect = true)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(201, -7)
+        runCurrent()
+        assertEquals(Notice.NotUnderstood, rig.state.notice)
+        assertTrue(rig.state.turns.isEmpty())
+        assertTrue(rig.translator.calls.isEmpty())
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals("", rig.state.partial)
+        // The next sentence is translated, and the note goes away.
+        rig.say(1, -1)
+        finishTurn()
+        assertEquals(1, rig.state.turns.size)
+        assertNull(rig.state.notice)
+    }
+
+    @Test
+    fun `tapping a side during a conversation forces that language for the next sentence`() = runTest {
+        val rig = Rig(this, autoDetect = true)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.pipeline.tap(Side.FAR)
+        runCurrent()
+        assertEquals(listOf("en", "es"), rig.input.listens)
+        assertEquals(listOf(listOf("en", "es"), emptyList()), rig.input.detects)
+        // After that sentence, detection is back on.
+        rig.say(101, -1)
+        finishTurn()
+        assertEquals(listOf("en", "es"), rig.input.detects.last())
     }
 }

@@ -128,10 +128,8 @@ class PackInstaller(
         val dir = File(packsDir, pack.lang)
         if (installed.read().none { it.lang == pack.lang }) return emptyList()
         val old = PackEntry.readFrom(dir) ?: return emptyList()
-        // The URL may change (e.g. a new mirror) without the file changing, so it is not compared.
-        fun content(files: List<PackFile>?) = files?.map { listOf(it.name, it.sha256, it.bytes, it.unzip) }?.toSet()
         return pack.components.filter { (component, files) ->
-            content(old.components[component]) == content(files) &&
+            sameFiles(old.components[component], files) == true &&
                 File(dir, component).isDirectory &&
                 !File(staging, component).exists()
         }.keys.toList()
