@@ -46,6 +46,7 @@ class TranslatorApp : Application() {
             output = speaker,
             audioSource = { mic.frames() },
             gender = { settings.voiceGender.value },
+            speed = { settings.speechSpeed.value },
             silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
             scope = MainScope(),
         )

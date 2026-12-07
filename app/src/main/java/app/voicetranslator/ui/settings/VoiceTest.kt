@@ -33,7 +33,7 @@ private val samples = listOf(
 
 /** Lets the user hear the chosen voice in each installed language (the M2 test screen). */
 @Composable
-fun VoiceTest(speaker: Speaker, gender: Gender) {
+fun VoiceTest(speaker: Speaker, gender: Gender, speed: Float) {
     val scope = rememberCoroutineScope()
     var texts by remember { mutableStateOf(samples.associate { it.lang to it.text }) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -46,7 +46,7 @@ fun VoiceTest(speaker: Speaker, gender: Gender) {
         speakingLang = sample.lang
         job = scope.launch {
             try {
-                speaker.speak(texts.getValue(sample.lang), sample.lang, gender)
+                speaker.speak(texts.getValue(sample.lang), sample.lang, gender, speed)
             } catch (e: PackUnavailableException) {
                 message = when (e.reason) {
                     PackUnavailableException.Reason.PACK_NOT_INSTALLED ->

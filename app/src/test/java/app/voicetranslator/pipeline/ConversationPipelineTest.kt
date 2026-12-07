@@ -66,9 +66,11 @@ class ConversationPipelineTest {
     /** Speaking takes [millis] of playback; the first audio comes after [firstAudioMillis]. */
     private class FakeOutput(private val millis: Long = 1000, private val firstAudioMillis: Long = 200) : SpeechOutput {
         val spoken = mutableListOf<Pair<String, String>>()
+        val speeds = mutableListOf<Float>()
         var finished = 0
         override suspend fun speak(text: String, lang: String, gender: Gender, speed: Float, onFirstAudio: () -> Unit) {
             spoken += text to lang
+            speeds += speed
             delay(firstAudioMillis)
             onFirstAudio()
             delay(millis - firstAudioMillis)
@@ -82,6 +84,7 @@ class ConversationPipelineTest {
         val input: FakeInput = FakeInput(),
         val translator: FakeTranslator = FakeTranslator(),
         val output: FakeOutput = FakeOutput(),
+        speed: Float = 1f,
     ) {
         val mic = Channel<FloatArray>(Channel.UNLIMITED)
         val logs = mutableListOf<String>()
@@ -92,6 +95,7 @@ class ConversationPipelineTest {
             output = output,
             audioSource = { mic.receiveAsFlow() },
             gender = { Gender.FEMALE },
+            speed = { speed },
             silenceTimeoutSeconds = { 10 },
             scope = scope.backgroundScope,
             clock = { scope.testScheduler.currentTime * 1_000_000 },
@@ -164,6 +168,18 @@ class ConversationPipelineTest {
         val heardByEs = rig.input.received.filter { it.first == "es" }.map { it.second }
         assertEquals(listOf(9), heardByEs)
         assertEquals("w9", rig.state.partial)
+    }
+
+    @Test
+    fun `translations are spoken at the chosen speed`() = runTest {
+        val rig = Rig(this, speed = 0.8f)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(60)
+        runCurrent()
+        assertEquals(listOf(0.8f), rig.output.speeds)
     }
 
     @Test

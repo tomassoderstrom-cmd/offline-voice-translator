@@ -1,5 +1,54 @@
 # Progress
 
+## M6: Polish (built, waiting for the newcomer test, 2026-12-07)
+
+**What was done**
+- **Settings:** *Speaking speed* (Slower / Normal / Faster, Piper's speed 0.8 / 1 / 1.2; the
+  "Try the voice" test uses it too) and *Text size* (Normal / Large / Largest, ×1 / 1.25 / 1.5).
+  Text size multiplies the phone's own font scale for the whole app, so every `sp` size grows
+  and layouts measured in `dp` keep their shape.
+- **History:** a History button opens the whole conversation, right way up for the phone's
+  owner. Each turn shows what was said and its translation, labelled English / Español, and
+  can be cleared. The two halves still show each person's own view.
+- **Clear error states**
+  - *No pack installed:* `findMissingPack` checks that every file a conversation needs is
+    present. It only looks for files, so it is fast and works offline. Until all is ready, the
+    Conversation tab shows "Almost ready" with the missing language and an Open Languages button,
+    not Speak buttons that would fail. It is checked again each time the screen comes back.
+  - *Out of storage:* already handled on the Languages screen since M1 ("Not enough storage. Free
+    up N MB and try again."), checked before downloading.
+  - *Low memory:* with every model loaded the app uses about 1 GB (`dumpsys meminfo`: 981 MB
+    PSS). Before the first load, if the phone has less than 1 GB free, a dialog says so and
+    offers Start anyway or Cancel. An `OutOfMemoryError` during a conversation becomes a note,
+    not a crash.
+  - Mic problems now add "Another app may be using it."
+- **First use:** each half explains how it works in its person's language: lay the phone
+  between you; tap Speak and talk; pause and the phone says it in the other language; the other
+  person answers without tapping.
+- **Portrait only on the Conversation tab:** the two halves face two people, which needs
+  portrait. A phone lying flat also rotates at random. Other tabs still rotate.
+- **Doubled translation fixed:** the Firefox en→es model turns "Thank you." (with a full stop)
+  into "Gracias. Gracias." every time. "Thank you", "Thank you!" and "Thank you very much." are
+  fine, so it is the model, not our code. `dropRepeatedSentences` keeps one copy when the output
+  repeats a sentence back to back and the input did not. Checked on the phone: "Thank you." →
+  "Gracias.".
+- 83 unit tests pass (new: readiness, repeated sentences, speaking speed).
+
+**Checked on the Xiaomi 11T:** the hints in both languages, portrait switching on and off, the
+History view, Largest text in the conversation, and a demo conversation (turns of 0.83–1.57 s;
+the slowest was the first turn).
+
+**Not checked on the phone:** the "Almost ready" card (it needs a pack deleted, and
+re-downloading Spanish is 306 MB) and the low-memory dialog (it needs a phone short of memory).
+Unit tests cover the readiness check behind the card.
+
+**How to test (done when: someone who has never seen the app can use it without help)**
+1. Hand the phone to someone new with the Conversation tab open, plus a Spanish speaker (or
+   someone reading Spanish lines). Don't explain anything.
+2. Watch: do they find Speak, wait for the translation, and let the other person answer
+   without tapping? Do they find History?
+3. Settings: try Speaking speed and Text size.
+
 ## M5: Full conversation pipeline (done, 2026-12-07)
 
 **Two-person test (done-when met):** Tomas and a second person held a real English↔Spanish

@@ -36,7 +36,7 @@ class Translator(
             val route = TranslationFiles.route(packsDir, installed, from, to)
             val steps = route.map { engineFor(it) }
             val tLoaded = clock()
-            val result = steps.fold(text) { current, engine -> engine.translate(current) }
+            val result = steps.fold(text) { current, engine -> dropRepeatedSentences(current, engine.translate(current)) }
             val tDone = clock()
             log("mt $from->$to chars=${text.length} steps=${steps.size} load=${ms(tLoaded - t0)}ms translate=${ms(tDone - tLoaded)}ms")
             result

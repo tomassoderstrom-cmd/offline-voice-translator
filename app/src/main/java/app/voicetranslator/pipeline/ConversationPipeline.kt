@@ -38,6 +38,7 @@ sealed interface Notice {
     data class MicTimedOut(val seconds: Int) : Notice
     data class PackMissing(val lang: String, val outdated: Boolean) : Notice
     data class MicProblem(val detail: String) : Notice
+    data object LowMemory : Notice
     data class Failed(val detail: String) : Notice
 }
 
@@ -67,6 +68,7 @@ class ConversationPipeline(
     private val output: SpeechOutput,
     private val audioSource: () -> Flow<FloatArray>,
     private val gender: () -> Gender,
+    private val speed: () -> Float = { 1f },
     private val silenceTimeoutSeconds: () -> Int,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::nanoTime,
@@ -105,6 +107,10 @@ class ConversationPipeline(
 
     val isRunning: Boolean get() = job?.isActive == true
 
+    /** True once all models have been loaded; they stay loaded after a conversation stops. */
+    @Volatile var modelsLoaded = false
+        private set
+
     /** Turns the mic off and stops any speech. The history stays. */
     fun stop() {
         job?.cancel()
@@ -125,6 +131,10 @@ class ConversationPipeline(
             notice(Notice.MicProblem("no permission"))
         } catch (e: CancellationException) {
             throw e
+        } catch (e: OutOfMemoryError) {
+            // About 1 GB is needed with every model loaded (measured in M6).
+            log("conversation out of memory: $e")
+            notice(Notice.LowMemory)
         } catch (e: Exception) {
             log("conversation failed: ${e.stackTraceToString()}")
             notice(Notice.Failed(e.message ?: e.toString()))
@@ -143,6 +153,7 @@ class ConversationPipeline(
         translator.preload(near, far)
         translator.preload(far, near)
         for (l in listOf(near, far)) output.preload(l, gender())
+        modelsLoaded = true
         log("conversation loaded $near+$far in ${(clock() - t) / 1_000_000}ms")
     }
 
@@ -261,7 +272,7 @@ class ConversationPipeline(
         muted = true
         val spoken = try {
             orSwitch {
-                output.speak(translation, to, gender(), onFirstAudio = { tFirstAudio = clock() })
+                output.speak(translation, to, gender(), speed(), onFirstAudio = { tFirstAudio = clock() })
                 Outcome.Done(Unit)
             }
         } finally {

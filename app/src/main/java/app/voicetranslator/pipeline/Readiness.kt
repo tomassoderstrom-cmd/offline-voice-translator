@@ -1,0 +1,26 @@
+package app.voicetranslator.pipeline
+
+import app.voicetranslator.packs.Gender
+import app.voicetranslator.packs.InstalledPacks
+import java.io.File
+
+/**
+ * Checks that every file a conversation between [langs] needs is installed: speech
+ * recognition, the pause detector, translation both ways and the voice. Only looks for files,
+ * so it is fast and works offline. Returns the first problem, or null if all is ready.
+ *
+ * The Conversation screen runs this before showing the Speak buttons, so a new user is told to
+ * install a language instead of finding out after tapping.
+ */
+fun findMissingPack(packsDir: File, installed: InstalledPacks, langs: List<String>, gender: Gender): PackUnavailableException? =
+    try {
+        SileroPauseDetector.modelFile(packsDir, installed)
+        for (lang in langs) {
+            AsrFiles.resolve(packsDir, installed, lang)
+            VoiceFiles.resolve(packsDir, installed, lang, gender)
+        }
+        for (from in langs) for (to in langs) if (from != to) TranslationFiles.route(packsDir, installed, from, to)
+        null
+    } catch (e: PackUnavailableException) {
+        e
+    }

@@ -38,9 +38,41 @@ class AppSettings(context: Context) {
         _micTimeoutSeconds.value = seconds
     }
 
+    private val _textScale = MutableStateFlow(
+        prefs.getFloat(KEY_TEXT_SCALE, 1f).takeIf { it in TEXT_SCALE_CHOICES } ?: 1f,
+    )
+
+    /** Multiplies every text size in the app, on top of the phone's own font size. */
+    val textScale: StateFlow<Float> = _textScale
+
+    fun setTextScale(scale: Float) {
+        require(scale in TEXT_SCALE_CHOICES) { "unsupported text scale $scale" }
+        prefs.edit().putFloat(KEY_TEXT_SCALE, scale).apply()
+        _textScale.value = scale
+    }
+
+    private val _speechSpeed = MutableStateFlow(
+        prefs.getFloat(KEY_SPEECH_SPEED, 1f).takeIf { it in SPEECH_SPEED_CHOICES } ?: 1f,
+    )
+
+    /** How fast translations are spoken. Above 1 is faster. */
+    val speechSpeed: StateFlow<Float> = _speechSpeed
+
+    fun setSpeechSpeed(speed: Float) {
+        require(speed in SPEECH_SPEED_CHOICES) { "unsupported speech speed $speed" }
+        prefs.edit().putFloat(KEY_SPEECH_SPEED, speed).apply()
+        _speechSpeed.value = speed
+    }
+
     companion object {
         private const val KEY_VOICE = "voice_gender"
         private const val KEY_MIC_TIMEOUT = "mic_timeout_seconds"
+        private const val KEY_TEXT_SCALE = "text_scale"
+        private const val KEY_SPEECH_SPEED = "speech_speed"
+        /** Normal, Large, Largest. */
+        val TEXT_SCALE_CHOICES = listOf(1f, 1.25f, 1.5f)
+        /** Slower, Normal, Faster. */
+        val SPEECH_SPEED_CHOICES = listOf(0.8f, 1f, 1.2f)
         const val DEFAULT_MIC_TIMEOUT = 10
         /** The choices offered in Settings; 0 is "Never". */
         val MIC_TIMEOUT_CHOICES = listOf(5, 10, 30, 60, 0)

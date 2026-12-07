@@ -63,7 +63,8 @@ fun SettingsScreen() {
             }
         }
 
-        VoiceTest(app.speaker, gender)
+        val speed by settings.speechSpeed.collectAsStateWithLifecycle()
+        VoiceTest(app.speaker, gender, speed)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         val micTimeout by settings.micTimeoutSeconds.collectAsStateWithLifecycle()
@@ -72,25 +73,34 @@ fun SettingsScreen() {
             "After this long without anyone speaking. While people keep talking, the mic stays on.",
             style = MaterialTheme.typography.bodySmall,
         )
-        // Segmented buttons: a compact one-of-five choice that fits on one line.
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            val choices = AppSettings.MIC_TIMEOUT_CHOICES
-            choices.forEachIndexed { i, seconds ->
-                SegmentedButton(
-                    selected = micTimeout == seconds,
-                    onClick = { settings.setMicTimeoutSeconds(seconds) },
-                    shape = SegmentedButtonDefaults.itemShape(i, choices.size),
-                    icon = {},
-                ) {
-                    Text(
-                        when (seconds) {
-                            0 -> "Never"
-                            60 -> "1 min"
-                            else -> "$seconds s"
-                        },
-                        maxLines = 1,
-                    )
-                }
+        Choice(AppSettings.MIC_TIMEOUT_CHOICES, micTimeout, settings::setMicTimeoutSeconds) { seconds ->
+            when (seconds) {
+                0 -> "Never"
+                60 -> "1 min"
+                else -> "$seconds s"
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text("Speaking speed", style = MaterialTheme.typography.titleMedium)
+        Text("How fast translations are spoken.", style = MaterialTheme.typography.bodySmall)
+        Choice(AppSettings.SPEECH_SPEED_CHOICES, speed, settings::setSpeechSpeed) {
+            when {
+                it < 1f -> "Slower"
+                it > 1f -> "Faster"
+                else -> "Normal"
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        val textScale by settings.textScale.collectAsStateWithLifecycle()
+        Text("Text size", style = MaterialTheme.typography.titleMedium)
+        Text("Makes all text in the app larger.", style = MaterialTheme.typography.bodySmall)
+        Choice(AppSettings.TEXT_SCALE_CHOICES, textScale, settings::setTextScale) {
+            when (it) {
+                1f -> "Normal"
+                AppSettings.TEXT_SCALE_CHOICES[1] -> "Large"
+                else -> "Largest"
             }
         }
 
@@ -104,5 +114,20 @@ fun SettingsScreen() {
         Text("Version ${BuildConfig.VERSION_NAME}")
         Text("Everything runs on this phone. Nothing you say leaves it.")
         Text("Free software under the GPL-3.0 license.", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Segmented buttons: a compact one-of-a-few choice on one line. */
+@Composable
+private fun <T> Choice(choices: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        choices.forEachIndexed { i, value ->
+            SegmentedButton(
+                selected = selected == value,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                icon = {},
+            ) { Text(label(value), maxLines = 1) }
+        }
     }
 }
