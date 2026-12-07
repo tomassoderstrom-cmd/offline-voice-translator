@@ -464,8 +464,8 @@ private fun MiddleBar(
                 TextButton(onClick = onChooseLanguage) { Text("${ownerName(languages.getValue(Side.FAR))} ▾") }
             }
             if (state.turns.isNotEmpty()) TextButton(onClick = onHistory) { Text("History") }
-            // The demo plays recorded English and Spanish sentences.
-            if (BuildConfig.DEBUG && state.phase == Phase.OFF && languages[Side.FAR] == "es") {
+            // The demo has sentences for a few languages only.
+            if (BuildConfig.DEBUG && state.phase == Phase.OFF && languages[Side.FAR] in demoLanguages) {
                 TextButton(onClick = onDemo) { Text("Demo") }
             }
         }

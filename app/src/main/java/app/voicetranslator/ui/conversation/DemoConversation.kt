@@ -12,13 +12,26 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
-/** A short exchange at a train station: (who speaks, what they say). */
-private val script = listOf(
-    Side.NEAR to "Where is the nearest train station?",
-    Side.FAR to "Está a dos calles de aquí, a la izquierda.",
-    Side.NEAR to "Thank you. How much is a ticket to the airport?",
-    Side.FAR to "Cuesta unos cinco euros.",
+/** The other person's two answers, by language. */
+private val answers = mapOf(
+    "es" to listOf("Está a dos calles de aquí, a la izquierda.", "Cuesta unos cinco euros."),
+    "de" to listOf("Er ist zwei Straßen von hier, auf der linken Seite.", "Sie kostet ungefähr fünf Euro."),
+    "fr" to listOf("Elle est à deux rues d'ici, sur la gauche.", "Il coûte environ cinq euros."),
 )
+
+/** Languages the demo has answers in. */
+val demoLanguages: Set<String> get() = answers.keys
+
+/** A short exchange at a train station: (who speaks, what they say). */
+private fun script(far: String): List<Pair<Side, String>> {
+    val (first, second) = answers.getValue(far)
+    return listOf(
+        Side.NEAR to "Where is the nearest train station?",
+        Side.FAR to first,
+        Side.NEAR to "Thank you. How much is a ticket to the airport?",
+        Side.FAR to second,
+    )
+}
 
 /**
  * Debug only: runs a whole conversation with synthesized speech instead of the mic, in real time,
@@ -30,6 +43,7 @@ suspend fun runDemoConversation(app: TranslatorApp): String? {
     val pipeline = app.conversation
     val rate = app.mic.sampleRate
     val gender = app.settings.voiceGender.value
+    val script = script(pipeline.lang(Side.FAR))
     val voices = try {
         script.map { (side, text) ->
             val (samples, voiceRate) = app.speaker.render(text, pipeline.lang(side), gender)

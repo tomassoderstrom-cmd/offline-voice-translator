@@ -1,6 +1,17 @@
 # Progress
 
-## M8: Add language, German and French (built 2026-12-07, phone test pending)
+## M8: Add language, German and French (2026-12-07)
+
+**Tested on the phone (Xiaomi 11T)**
+- Chose Deutsch under *Add a language*: the setup card showed the download (271 MB, over
+  mobile data with timeouts; the retries carried on until it was done) and then the German
+  half ("Tippen Sie auf Sprechen…").
+- Demo conversation in German (the debug Demo now has German and French answers): German
+  recognized word for word, language detection said `de` from 1.5 s on, end of speech to
+  translation 1.56-1.69 s (1.2 s pause setting), the same as Spanish.
+- Switching back to Español freed every German model (`asr freed [de]`, `mt freed […]`,
+  `tts freed [de]`); memory with en+es loaded: 1.10 GB, as in M6.
+- Languages screen: English, Español, Deutsch installed; *Add language* offers Français.
 
 **What was done**
 - **Catalog:** German (271 MB) and French (222 MB) packs: Kroko recognition, Mozilla
