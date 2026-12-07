@@ -123,6 +123,15 @@ Shared by all voices, unzips with Android's built-in zip support:
 |---|---:|---|---|
 | `espeak-ng-data.zip` | 9,037,020 | `bc4525eafe31b4e3f5e43aea495f3169e97dd2544f1bbfe95514ce8a61baee39` | [link](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.zip) |
 
+### Pause detection (Silero VAD, added in M4)
+
+Decides when a speaker has stopped talking. In the English pack (`vad` component, English
+version 3), shared by every language. Why it is needed: see M4 in `docs/progress.md`.
+
+| File | Bytes | sha256 | URL |
+|---|---:|---|---|
+| `silero_vad.onnx` | 643,854 | `9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6` | [link](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx) |
+
 ### Library
 
 The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a downloaded file:
@@ -137,7 +146,7 @@ The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a down
 |---|---|---:|
 | English | recognition + 2 voices | 198 |
 | Spanish | recognition + 2 translation models + 1 two-speaker voice | 306 |
-| Shared | espeak-ng data | 9 |
+| Shared (in the English pack) | espeak-ng data, Silero VAD | 9.7 |
 
 Spanish is above the 150-250 MB estimate in PLAN.md. Smaller int8 voices (about 21 MB instead
 of 63-77 MB) exist only as `.tar.bz2` archives. Using them needs an unpacking library or
@@ -151,6 +160,7 @@ re-hosting the files ourselves.
 | espeak-ng (inside sherpa-onnx 1.13.8) | GPL-3.0 | Decides the app license. |
 | translate-kit | Apache-2.0 | Bundles Bergamot (MPL-2.0) and other [listed components](https://github.com/duckduckgo/translate-kit/blob/main/THIRD_PARTY_LICENSES.md). |
 | Mozilla translation models | MPL-2.0 | As listed in translate-kit's license file. |
+| Silero VAD | MIT | [snakers4/silero-vad](https://github.com/snakers4/silero-vad). |
 | Kroko recognition models | CC-BY-SA (community models) | From the [Kroko model card](https://huggingface.co/Banafo/Kroko-ASR). No version number given, and the card's license field reads "other / test". |
 | Voice `en_US-ljspeech-medium` | Public domain dataset, trained from scratch | |
 | Voice `en_US-norman-medium` | Public domain dataset (LibriVox), trained from scratch | |

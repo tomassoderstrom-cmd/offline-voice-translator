@@ -58,6 +58,14 @@ def espeak_data():
              "sha256": a["digest"].removeprefix("sha256:"), "bytes": a["size"], "unzip": True}]
 
 
+def silero_vad():
+    """Silero VAD (MIT), which detects when someone stops talking (added in M4)."""
+    rel = json.loads(get("https://api.github.com/repos/k2-fsa/sherpa-onnx/releases/tags/asr-models"))
+    a = next(a for a in rel["assets"] if a["name"] == "silero_vad.onnx")
+    return [{"name": a["name"], "url": a["browser_download_url"],
+             "sha256": a["digest"].removeprefix("sha256:"), "bytes": a["size"]}]
+
+
 def voice(gender, piper_name, speaker=0):
     """Links a gender to a voice component. The component is named voice_<speaker name>."""
     return {"gender": gender, "component": "voice_" + piper_name.split("-")[1],
@@ -68,10 +76,12 @@ records = json.loads(get(MOZ))["data"]
 catalog = {
     "version": 1,
     "packs": [
-        # English is always installed, so it carries the espeak data every voice shares.
-        {"lang": "en", "name": "English", "version": 2,
+        # English is always installed, so it carries what every language shares:
+        # the espeak data for the voices and the VAD model that detects pauses.
+        {"lang": "en", "name": "English", "version": 3,
          "components": {"asr": asr("en"),
                         "espeak": espeak_data(),
+                        "vad": silero_vad(),
                         "voice_ljspeech": tts("en_US-ljspeech-medium"),
                         "voice_norman": tts("en_US-norman-medium")},
          "voices": [voice("female", "en_US-ljspeech-medium"),

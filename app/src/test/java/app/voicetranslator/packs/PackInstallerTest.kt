@@ -260,6 +260,38 @@ class PackInstallerTest {
     }
 
     @Test
+    fun updateDownloadsOnlyTheComponentsThatChanged() {
+        val zip = zipOf("espeak-ng-data/a" to "1")
+        val v1 = englishWithZip(zip).copy(
+            components = englishWithZip(zip).components + ("asr" to listOf(file("tokens.txt", tokenBytes))),
+        )
+        installer().install(v1)
+        requests.clear()
+
+        val vad = file("silero_vad.onnx", ByteArray(500) { 3 })
+        val v2 = v1.copy(version = 2, components = v1.components + ("vad" to listOf(vad)))
+        installer().install(v2)
+
+        assertEquals("only the new file is fetched", listOf(vad.url), requests.map { it.first })
+        assertEquals(listOf(InstalledPacks.Entry("en", 2)), installed.read())
+        assertArrayEquals(tokenBytes, File(packsDir, "en/asr/tokens.txt").readBytes())
+        assertEquals("unpacked zip is copied too", "1", File(packsDir, "en/espeak/espeak-ng-data/a").readText())
+        assertTrue(File(packsDir, "en/vad/silero_vad.onnx").exists())
+        assertFalse(File(packsDir, ".staging").listFiles()?.isNotEmpty() ?: false)
+    }
+
+    @Test
+    fun componentWithAChangedFileIsDownloadedAgain() {
+        installer().install(spanish(version = 1))
+        requests.clear()
+        val changed = ByteArray(300_000) { 9 }
+        // Same file name, new content: the checksum differs, so the old copy must not be reused.
+        installer().install(spanish(version = 2, model = file("encoder.onnx", changed)))
+        assertArrayEquals(changed, File(packsDir, "es/asr/encoder.onnx").readBytes())
+        assertEquals("the whole changed component is fetched", 2, requests.size)
+    }
+
+    @Test
     fun installedListSurvivesANewInstance() {
         installer().install(spanish())
         assertEquals(listOf(InstalledPacks.Entry("es", 1)), InstalledPacks(packsDir).read())

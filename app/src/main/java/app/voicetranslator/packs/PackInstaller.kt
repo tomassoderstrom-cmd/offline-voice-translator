@@ -61,12 +61,26 @@ class PackInstaller(
             }
         }
 
+        // An update usually changes one component; the others are copied from the installed
+        // version instead of downloaded again (they passed their sha256 check when installed).
+        val reusable = reusableComponents(pack, staging)
+        val reuseBytes = reusable.sumOf { pack.components.getValue(it).sumOf { f -> f.bytes } }
+
         val total = pack.totalBytes
-        val remaining = total - doneBytes()
-        // Room for the new files plus a margin, so the phone is not filled to the last byte.
-        val needed = remaining + STORAGE_MARGIN
+        val remaining = total - doneBytes() - reuseBytes
+        // Room for new and copied files plus a margin, so the phone is not filled to the last byte.
+        val needed = remaining + reuseBytes + STORAGE_MARGIN
         val free = freeBytes()
         if (free < needed) throw NotEnoughStorageException(needed, free)
+
+        for (component in reusable) {
+            // Copy then rename, so an interrupted copy is never mistaken for a finished one.
+            val from = File(packsDir, "${pack.lang}/$component")
+            val tmp = File(staging, "$component.copying").apply { deleteRecursively() }
+            from.copyRecursively(tmp)
+            File(staging, component).deleteRecursively()
+            if (!tmp.renameTo(File(staging, component))) throw IOException("could not copy $component")
+        }
 
         var reported = doneBytes()
         onProgress(reported, total)
@@ -107,6 +121,23 @@ class PackInstaller(
             installed.put(InstalledPacks.Entry(pack.lang, pack.version))
             cleanUp()
         }
+    }
+
+    /**
+     * Components of [pack] whose files (names, checksums, sizes) are identical in the installed
+     * version and not yet in [staging]. The installed `pack.json` says what is there.
+     */
+    private fun reusableComponents(pack: PackEntry, staging: File): List<String> {
+        val dir = File(packsDir, pack.lang)
+        if (installed.read().none { it.lang == pack.lang }) return emptyList()
+        val old = PackEntry.readFrom(dir) ?: return emptyList()
+        // The URL may change (e.g. a new mirror) without the file changing, so it is not compared.
+        fun content(files: List<PackFile>?) = files?.map { listOf(it.name, it.sha256, it.bytes, it.unzip) }?.toSet()
+        return pack.components.filter { (component, files) ->
+            content(old.components[component]) == content(files) &&
+                File(dir, component).isDirectory &&
+                !File(staging, component).exists()
+        }.keys.toList()
     }
 
     /** Removes an installed pack and frees its storage. English cannot be removed. */
