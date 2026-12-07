@@ -67,7 +67,7 @@ Each component is a list of individual files, not an archive, so every file has 
 
 Install steps: download each file with progress shown into a temp folder, check its sha256, then move the folder into place as one step and write `installed.json`. Delete means removing the language folder and updating `installed.json`. English can't be deleted.
 
-Expected size is about 150–250 MB per language. Measure it in M0.
+Measured in M0 (with both voices): English 198 MB, Spanish 306 MB. See `docs/models.md`.
 
 ## 3. Milestones
 
@@ -86,7 +86,8 @@ Each milestone ends with something to test on a real phone. Don't start the next
 
 ### M2 — Text-to-speech
 - sherpa-onnx AAR dependency, Piper voice loaded from the installed pack.
-- **Done when:** a test screen speaks typed text in English and in Spanish.
+- Female or male voice, chosen with one switch in Settings that applies to every language. Each pack includes both voices, so switching works offline (pulled forward from M6).
+- **Done when:** a test screen speaks typed text in English and in Spanish, in both the female and the male voice.
 
 ### M3 — Translation
 - Bergamot running on the device through the approach chosen in M0.
@@ -104,7 +105,7 @@ Each milestone ends with something to test on a real phone. Don't start the next
 - **Done when:** a real two-person English↔Spanish exchange works, and the median time from end of speech to start of spoken translation is under 1.5 s.
 
 ### M6 — Polish
-- Conversation history (scrollable, both languages), large-text mode, playback speed, choice of voice.
+- Conversation history (scrollable, both languages), large-text mode, playback speed.
 - Clear error states: no pack installed, out of storage, low RAM.
 - **Done when:** someone who has never seen the app can use it without help.
 

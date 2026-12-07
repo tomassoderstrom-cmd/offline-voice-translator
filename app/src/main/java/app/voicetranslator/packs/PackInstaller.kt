@@ -81,6 +81,8 @@ class PackInstaller(
             if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
         }
 
+        pack.writeTo(staging)
+
         // Locked: cleanUp() must not see the moved folder before installed.json lists it.
         synchronized(lock) {
             val finalDir = File(packsDir, pack.lang)

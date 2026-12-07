@@ -2,6 +2,7 @@ package app.voicetranslator.packs
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 
 /** The list of downloadable language packs, read from catalog.json (format in PLAN.md). */
 @Serializable
@@ -33,8 +34,32 @@ data class Catalog(
                     require(f.url.startsWith("https://")) { "file ${f.name} must use https" }
                 }
             }
+            for (v in pack.voices) {
+                require(v.gender in Gender.entries.map { it.id }) { "bad gender: ${v.gender}" }
+                require(pack.components[v.component].orEmpty().any { it.name == v.model }) {
+                    "voice ${v.component}/${v.model} is not a file in pack ${pack.lang}"
+                }
+                require(v.speaker >= 0) { "bad speaker id ${v.speaker}" }
+            }
         }
     }
+}
+
+enum class Gender(val id: String) { FEMALE("female"), MALE("male") }
+
+/**
+ * One speaking voice in a pack. [speaker] picks the voice inside a multi-speaker model
+ * (Spanish `sharvard` holds both a male and a female voice in one file).
+ */
+@Serializable
+data class Voice(
+    val gender: String,
+    val component: String,
+    val model: String,
+    val speaker: Int = 0,
+) {
+    /** Path of the model file relative to the pack folder. */
+    val modelPath: String get() = "$component/$model"
 }
 
 @Serializable
@@ -44,8 +69,26 @@ data class PackEntry(
     val version: Int,
     /** Component name ("asr", "mt_to_en", "mt_from_en", "tts") to the files it is made of. */
     val components: Map<String, List<PackFile>>,
+    /** Speaking voices, one per gender. Empty in catalogs older than voice choice. */
+    val voices: List<Voice> = emptyList(),
 ) {
     val totalBytes: Long get() = components.values.sumOf { files -> files.sumOf { it.bytes } }
+
+    fun voice(gender: Gender): Voice? = voices.firstOrNull { it.gender == gender.id }
+
+    /** Saves this description as `pack.json` inside an (installing) pack folder. */
+    fun writeTo(packDir: File) {
+        File(packDir, PACK_FILE).writeText(json.encodeToString(serializer(), this))
+    }
+
+    companion object {
+        private const val PACK_FILE = "pack.json"
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** Reads the `pack.json` an installed pack was saved with, or null if it has none. */
+        fun readFrom(packDir: File): PackEntry? =
+            runCatching { json.decodeFromString(serializer(), File(packDir, PACK_FILE).readText()) }.getOrNull()
+    }
 
     /** English is the translation hub (PLAN.md decision 1), so it can never be deleted. */
     val isRemovable: Boolean get() = lang != HUB_LANGUAGE

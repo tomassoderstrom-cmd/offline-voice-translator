@@ -1,5 +1,18 @@
 # Progress
 
+## Voice choice (added before M2, 2026-12-07)
+
+- Every pack now has a female and a male voice. English: `ljspeech` (female) and `norman`
+  (male). Spanish: `sharvard`, one model with a male and a female speaker (replaces `davefx`).
+- `catalog.json` lists them in a new `voices` field; older app versions ignore it.
+- An installed pack keeps a copy of its catalog entry as `pack.json`, so M2 can find the voice
+  files even if the catalog changes later.
+- Settings has one Female / Male switch for every language (default Female), saved between runs.
+- Pack sizes: English 198 MB, Spanish 306 MB.
+- License note: `sharvard`, like every ready-made Spanish voice, was fine-tuned from `lessac`
+  (research-only data). Accepted for now; details in `docs/models.md`.
+- Not yet heard: the voices are first played in M2. Check there that "female" and "male" sound right.
+
 ## M1: Skeleton and pack manager (done, 2026-12-07)
 
 **What was done**

@@ -50,17 +50,30 @@ def tts(voice):
     return hf(f"csukuangfj/vits-piper-{voice}", [f"{voice}.onnx", "tokens.txt"])
 
 
+def voice(gender, piper_name, speaker=0):
+    """Links a gender to a voice component. The component is named voice_<speaker name>."""
+    return {"gender": gender, "component": "voice_" + piper_name.split("-")[1],
+            "model": f"{piper_name}.onnx", "speaker": speaker}
+
+
 records = json.loads(get(MOZ))["data"]
 catalog = {
     "version": 1,
     "packs": [
         {"lang": "en", "name": "English", "version": 1,
-         "components": {"asr": asr("en"), "tts": tts("en_US-ljspeech-medium")}},
+         "components": {"asr": asr("en"),
+                        "voice_ljspeech": tts("en_US-ljspeech-medium"),
+                        "voice_norman": tts("en_US-norman-medium")},
+         "voices": [voice("female", "en_US-ljspeech-medium"),
+                    voice("male", "en_US-norman-medium")]},
         {"lang": "es", "name": "Español", "version": 1,
          "components": {"asr": asr("es"),
                         "mt_to_en": mozilla(records, "es", "en", "2.0"),
                         "mt_from_en": mozilla(records, "en", "es", "2.1"),
-                        "tts": tts("es_ES-davefx-medium")}},
+                        # One model, two speakers: M is 0, F is 1 (its speaker_id_map).
+                        "voice_sharvard": tts("es_ES-sharvard-medium")},
+         "voices": [voice("female", "es_ES-sharvard-medium", speaker=1),
+                    voice("male", "es_ES-sharvard-medium", speaker=0)]},
     ],
 }
 path = pathlib.Path(__file__).resolve().parent.parent / "catalog.json"

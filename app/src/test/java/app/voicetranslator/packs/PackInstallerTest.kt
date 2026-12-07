@@ -195,6 +195,15 @@ class PackInstallerTest {
     }
 
     @Test
+    fun installedPackDescribesItself() {
+        installer().install(spanish(version = 3))
+        // pack.json keeps the voice list etc. with the files, independent of later catalogs.
+        val saved = PackEntry.readFrom(File(packsDir, "es"))
+        assertEquals(3, saved!!.version)
+        assertEquals(spanish(version = 3).components.keys, saved.components.keys)
+    }
+
+    @Test
     fun installedListSurvivesANewInstance() {
         installer().install(spanish())
         assertEquals(listOf(InstalledPacks.Entry("es", 1)), InstalledPacks(packsDir).read())

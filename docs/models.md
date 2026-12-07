@@ -93,19 +93,29 @@ The vocabulary file is identical in both directions.
 
 ### Voices (Piper, packaged for sherpa-onnx)
 
-English, `en_US-ljspeech-medium`:
+Each pack has a female and a male voice; Settings has one Female / Male switch for all languages
+(decided 2026-12-07). The catalog's `voices` list links each gender to a file and speaker number.
+
+English female, `en_US-ljspeech-medium`:
 
 | File | Bytes | sha256 | URL |
 |---|---:|---|---|
 | `en_US-ljspeech-medium.onnx` | 63,531,507 | `8ceba58a4b540d4e7e7e24ad079cf0d92762a4fd334e059f12940787c6c37b3d` | [link](https://huggingface.co/csukuangfj/vits-piper-en_US-ljspeech-medium/resolve/34f390d13b9edbaa30c339127de0f9c4c5948c90/en_US-ljspeech-medium.onnx) |
 | `tokens.txt` | 940 | `ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d` | [link](https://huggingface.co/csukuangfj/vits-piper-en_US-ljspeech-medium/resolve/34f390d13b9edbaa30c339127de0f9c4c5948c90/tokens.txt) |
 
-Spanish, `es_ES-davefx-medium`:
+English male, `en_US-norman-medium`:
 
 | File | Bytes | sha256 | URL |
 |---|---:|---|---|
-| `es_ES-davefx-medium.onnx` | 63,201,422 | `329fc723ef304f8688df9ef819eea169a4181f60a77f53e087b19dbca07b09f8` | [link](https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/es_ES-davefx-medium.onnx) |
-| `tokens.txt` | 907 | `2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36` | [link](https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/tokens.txt) |
+| `en_US-norman-medium.onnx` | 63,531,507 | `fa06b6b8b280e176b17f8424e05ca12d0223eeac9a31c87230937fe7120fbe2a` | [link](https://huggingface.co/csukuangfj/vits-piper-en_US-norman-medium/resolve/96632d35050997005e69857cbdf5352ed329bb45/en_US-norman-medium.onnx) |
+| `tokens.txt` | 940 | `ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d` | [link](https://huggingface.co/csukuangfj/vits-piper-en_US-norman-medium/resolve/96632d35050997005e69857cbdf5352ed329bb45/tokens.txt) |
+
+Spanish female and male, `es_ES-sharvard-medium`. One model with two speakers: male is 0, female is 1.
+
+| File | Bytes | sha256 | URL |
+|---|---:|---|---|
+| `es_ES-sharvard-medium.onnx` | 76,733,743 | `f26006cd03e2d558966fa3c49cfa9361dfa22d72197d74b6b50437cb02b8faaf` | [link](https://huggingface.co/csukuangfj/vits-piper-es_ES-sharvard-medium/resolve/2306b73bae558eddfdaee0a7ef3048a966a291d4/es_ES-sharvard-medium.onnx) |
+| `tokens.txt` | 921 | `87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9` | [link](https://huggingface.co/csukuangfj/vits-piper-es_ES-sharvard-medium/resolve/2306b73bae558eddfdaee0a7ef3048a966a291d4/tokens.txt) |
 
 Shared by all voices, unzips with Android's built-in zip support:
 
@@ -125,12 +135,12 @@ The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a down
 
 | Pack | Contents | MB |
 |---|---|---:|
-| English | recognition + voice | 135 |
-| Spanish | recognition + 2 translation models + voice | 293 |
+| English | recognition + 2 voices | 198 |
+| Spanish | recognition + 2 translation models + 1 two-speaker voice | 306 |
 | Shared | espeak-ng data | 9 |
 
 Spanish is above the 150-250 MB estimate in PLAN.md. Smaller int8 voices (about 21 MB instead
-of 63 MB) exist only as `.tar.bz2` archives. Using them needs an unpacking library or
+of 63-77 MB) exist only as `.tar.bz2` archives. Using them needs an unpacking library or
 re-hosting the files ourselves.
 
 ## Licenses
@@ -143,18 +153,23 @@ re-hosting the files ourselves.
 | Mozilla translation models | MPL-2.0 | As listed in translate-kit's license file. |
 | Kroko recognition models | CC-BY-SA (community models) | From the [Kroko model card](https://huggingface.co/Banafo/Kroko-ASR). No version number given, and the card's license field reads "other / test". |
 | Voice `en_US-ljspeech-medium` | Public domain dataset, trained from scratch | |
-| Voice `es_ES-davefx-medium` | CC0 dataset | This package was fine-tuned from the English `lessac` voice, whose [dataset license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) is restrictive. |
+| Voice `en_US-norman-medium` | Public domain dataset (LibriVox), trained from scratch | |
+| Voice `es_ES-sharvard-medium` | CC BY 3.0 dataset (attribution required) | This package was fine-tuned from the English `lessac` voice, whose [dataset license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) is research-only. Accepted for now (2026-12-07): every ready-made Spanish voice has this lineage. |
 
 ### Voices not chosen
 
 - `en_US-lessac`: restrictive dataset license (above).
 - `en_US-ryan`, `en_US-hfc_*`: CC BY-NC-SA 4.0 (non-commercial).
+- `es_ES-davefx` (used before 2026-12-07): CC0 dataset, `lessac` lineage, male only.
 - `es_MX-ald`: Unlicense dataset, but fine-tuned from `davefx`, so same lineage.
+- `es_AR-daniela`: CC BY-SA 4.0 dataset, `lessac` lineage.
 - `es_MX-claude`: card says Apache-2.0, but the data's origin is unclear.
 - `es_ES-carlfm`: public domain and trained from scratch, but lowest quality (x_low). Use it if lineage must be clean.
 
-Piper's own repository retrained `davefx` and `ald` from a CC0 base in November 2026. The
-sherpa-onnx packages above are older and do not include that change.
+Piper's own repository retrained `davefx`, `ald` and `sharvard` from clean bases (CC0 and
+CC BY 4.0) in November 2026. Those versions are not packaged for sherpa-onnx and use a newer
+Piper feature (`vowel_clusters`) that sherpa-onnx 1.13.8 may not support. Repackaging them is
+a possible later fix for the `lessac` caveat.
 
 ## Not needed yet
 

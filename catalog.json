@@ -32,7 +32,7 @@
             "bytes": 6310
           }
         ],
-        "tts": [
+        "voice_ljspeech": [
           {
             "name": "en_US-ljspeech-medium.onnx",
             "url": "https://huggingface.co/csukuangfj/vits-piper-en_US-ljspeech-medium/resolve/34f390d13b9edbaa30c339127de0f9c4c5948c90/en_US-ljspeech-medium.onnx",
@@ -45,8 +45,36 @@
             "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
             "bytes": 940
           }
+        ],
+        "voice_norman": [
+          {
+            "name": "en_US-norman-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-en_US-norman-medium/resolve/96632d35050997005e69857cbdf5352ed329bb45/en_US-norman-medium.onnx",
+            "sha256": "fa06b6b8b280e176b17f8424e05ca12d0223eeac9a31c87230937fe7120fbe2a",
+            "bytes": 63531507
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-en_US-norman-medium/resolve/96632d35050997005e69857cbdf5352ed329bb45/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
         ]
-      }
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_ljspeech",
+          "model": "en_US-ljspeech-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_norman",
+          "model": "en_US-norman-medium.onnx",
+          "speaker": 0
+        }
+      ]
     },
     {
       "lang": "es",
@@ -119,21 +147,35 @@
             "bytes": 816054
           }
         ],
-        "tts": [
+        "voice_sharvard": [
           {
-            "name": "es_ES-davefx-medium.onnx",
-            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/es_ES-davefx-medium.onnx",
-            "sha256": "329fc723ef304f8688df9ef819eea169a4181f60a77f53e087b19dbca07b09f8",
-            "bytes": 63201422
+            "name": "es_ES-sharvard-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-sharvard-medium/resolve/2306b73bae558eddfdaee0a7ef3048a966a291d4/es_ES-sharvard-medium.onnx",
+            "sha256": "f26006cd03e2d558966fa3c49cfa9361dfa22d72197d74b6b50437cb02b8faaf",
+            "bytes": 76733743
           },
           {
             "name": "tokens.txt",
-            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium/resolve/d5cddb304d484989611c1684db8878d4ef2fc506/tokens.txt",
-            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
-            "bytes": 907
+            "url": "https://huggingface.co/csukuangfj/vits-piper-es_ES-sharvard-medium/resolve/2306b73bae558eddfdaee0a7ef3048a966a291d4/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
           }
         ]
-      }
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_sharvard",
+          "model": "es_ES-sharvard-medium.onnx",
+          "speaker": 1
+        },
+        {
+          "gender": "male",
+          "component": "voice_sharvard",
+          "model": "es_ES-sharvard-medium.onnx",
+          "speaker": 0
+        }
+      ]
     }
   ]
 }
