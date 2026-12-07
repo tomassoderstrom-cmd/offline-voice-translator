@@ -66,8 +66,13 @@ class WhisperLanguageDetector(modelDir: File) : LanguageDetector {
 /**
  * Languages the detector tends to name for short speech in one of ours. In the spike, short
  * Spanish was often named Portuguese, Galician, Catalan or Italian, and Swedish never was.
+ * Swedish is close to Norwegian (Whisper: "no", "nn") and Danish; not yet measured, but a
+ * Norwegian or Dane is better heard as Swedish than dropped.
  */
-private val NEIGHBOURS = mapOf("es" to setOf("pt", "gl", "ca", "it"))
+private val NEIGHBOURS = mapOf(
+    "es" to setOf("pt", "gl", "ca", "it"),
+    "sv" to setOf("no", "nn", "da"),
+)
 
 /** Which of the conversation's [langs] a [detected] language means, or null for neither. */
 fun conversationLanguage(detected: String, langs: List<String>): String? =

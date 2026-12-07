@@ -17,6 +17,7 @@ private val answers = mapOf(
     "es" to listOf("Está a dos calles de aquí, a la izquierda.", "Cuesta unos cinco euros."),
     "de" to listOf("Er ist zwei Straßen von hier, auf der linken Seite.", "Sie kostet ungefähr fünf Euro."),
     "fr" to listOf("Elle est à deux rues d'ici, sur la gauche.", "Il coûte environ cinq euros."),
+    "sv" to listOf("Den ligger två gator härifrån, till vänster.", "Den kostar ungefär femtio kronor."),
 )
 
 /** Languages the demo has answers in. */

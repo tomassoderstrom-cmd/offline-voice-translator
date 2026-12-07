@@ -198,6 +198,9 @@ class Listener(
                                 "decode=${(decodeNanos + finishNanos) / 1_000_000}ms finish=${finishNanos / 1_000_000}ms",
                         )
                         emit(Heard.Final(final).also { it.finishMillis = finishNanos / 1_000_000; it.byButton = button })
+                    } else if (text.isNotEmpty()) {
+                        // Nothing came of it after all: take back the partial on screen.
+                        emit(Heard.Partial(""))
                     }
                     resetUtterance(more)
                 }

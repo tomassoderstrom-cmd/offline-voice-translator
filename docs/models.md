@@ -163,6 +163,7 @@ The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a down
 | Shared (in the English pack) | espeak-ng data, Silero VAD | 9.7 |
 | German (M8) | recognition + 2 translation models + 2 voices | 271 |
 | French (M8) | recognition + 2 translation models + 1 two-speaker voice | 222 |
+| Swedish (M8) | per-sentence recognition (Parakeet, 670 MB) + 2 translation models + 2 voices | 842 |
 
 The English pack is 311 MB since M7 added language identification (103 MB).
 
@@ -175,9 +176,20 @@ Built by `tools/make_catalog.py`, which also records every file's URL, size and 
 - Voices: `de_DE-kerstin-low` (female), `de_DE-thorsten-medium` (male), and
   `fr_FR-upmc-medium` (one file: Jessica is speaker 0, Pierre speaker 1).
 
-Why no Swedish or Turkish: Mozilla has translation models and Piper has voices for both, but
-there is no streaming (live) recognition model for them in sherpa-onnx. They need a
-recognizer that works after each sentence. The spike below measured the candidates.
+### Swedish (M8, 2026-12-08)
+
+No streaming recognizer exists for Swedish, so its pack has `"recognizer": "per_sentence"` and
+uses Parakeet, which runs once after each pause (spike and checksums below).
+- Recognition: `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8` (the files in the next
+  section).
+- Translation: Mozilla sv→en 1.0 and en→sv 1.0. These are Mozilla's smaller kind (17 MB, not
+  32 MB) and load in translate-kit like the others.
+- Voices: `sv_SE-lisa-medium` (female) and `sv_SE-nst-medium` (male). Neither model card says
+  which gender it is, so the pitch was measured on a synthesized sentence: lisa about 190 Hz,
+  nst about 77 Hz.
+
+Why no Turkish: Mozilla has translation models and Piper has voices, but no recognizer is both
+fast and accurate enough (spike below).
 
 Spanish is above the 150-250 MB estimate in PLAN.md. Smaller int8 voices (about 21 MB instead
 of 63-77 MB) exist only as `.tar.bz2` archives. Using them needs an unpacking library or
@@ -191,7 +203,7 @@ sentence is over. Captions then appear per sentence, not word by word. The extra
 with a streaming language is the time the recognizer needs for the whole sentence; the target
 was at most about 1.5 s.
 
-**Recommendation**
+**Recommendation** (Swedish was added on 2026-12-08, see "Swedish" above)
 - **Swedish: go, with NVIDIA Parakeet TDT 0.6B v3 (int8).** 20 % word errors, the best of
   all candidates, and 0.4-0.7 s for sentences of 2-5 s (1.1 s median for 7.6 s sentences).
   It writes capitals and punctuation, which helps the translation. Costs: 670 MB download, about
@@ -330,6 +342,9 @@ Whisper tiny's encoder and decoder are listed above under Language identificatio
 | Voice `de_DE-thorsten-medium` | CC0 dataset | Fine-tuned from the Flemish `rdh` voice (CC0). |
 | Voice `de_DE-kerstin-low` | CC0 dataset | Low quality (16 kHz); the only clean-licensed German female voice. Fine-tuned from `ryan` (low). |
 | Voice `fr_FR-upmc-medium` | CC BY-SA 4.0 dataset (attribution required) | Fine-tuned from `hifi_tts_92`. |
+| Parakeet TDT 0.6B v3 (Swedish recognition) | CC BY 4.0 (attribution required) | [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3); ONNX export by sherpa-onnx. |
+| Voice `sv_SE-nst-medium` | CC0 dataset (NST, Språkbanken), trained from scratch by KBLab | |
+| Voice `sv_SE-lisa-medium` | Not stated | The model card only says it was fine-tuned from a Norwegian `talesyntese` voice; no dataset or license for Lisa's own recordings. The only other packaged Swedish voice (`nst`) is male. Accepted for now, like `sharvard`. |
 | Voice `es_ES-sharvard-medium` | CC BY 3.0 dataset (attribution required) | This package was fine-tuned from the English `lessac` voice, whose [dataset license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) is research-only. Accepted for now (2026-12-07): every ready-made Spanish voice has this lineage. |
 
 ### Voices not chosen

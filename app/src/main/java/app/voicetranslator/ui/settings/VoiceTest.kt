@@ -29,6 +29,7 @@ private data class Sample(val lang: String, val button: String, val text: String
 private val samples = listOf(
     Sample("en", "Speak English", "Hello! This is how I will sound when I translate for you."),
     Sample("es", "Hablar español", "¡Hola! Así sonaré cuando traduzca para ti."),
+    Sample("sv", "Tala svenska", "Hej! Så här kommer jag att låta när jag översätter åt dig."),
 )
 
 /** Lets the user hear the chosen voice in each installed language (the M2 test screen). */

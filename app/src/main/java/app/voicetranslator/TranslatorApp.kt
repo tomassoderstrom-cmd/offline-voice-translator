@@ -10,6 +10,7 @@ import app.voicetranslator.packs.PackManager
 import app.voicetranslator.audio.MicRecorder
 import app.voicetranslator.pipeline.BergamotEngine
 import app.voicetranslator.pipeline.Listener
+import app.voicetranslator.pipeline.SentenceAsrEngine
 import app.voicetranslator.pipeline.SherpaAsrEngine
 import app.voicetranslator.pipeline.SileroPauseDetector
 import app.voicetranslator.pipeline.Speaker
@@ -25,7 +26,7 @@ class TranslatorApp : Application() {
         Listener(
             packManager.packsDir,
             packManager.installedPacks,
-            createEngine = { SherpaAsrEngine(it) },
+            createEngine = { if (it.perSentence) SentenceAsrEngine(it) else SherpaAsrEngine(it) },
             // Read for each new turn, so a change in Settings applies from the next sentence.
             createPauseDetector = { SileroPauseDetector(it, settings.pauseSeconds.value) },
         )

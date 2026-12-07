@@ -1,5 +1,47 @@
 # Progress
 
+## M8: Swedish (2026-12-08)
+
+**Tested on the phone (Xiaomi 11T)**
+- The pack was copied over USB instead of downloaded (the phone was on mobile data, and the
+  pack is 842 MB): every file's sha256 was checked against `catalog.json` first. The in-app
+  download is the same code that installed German.
+- The chooser lists Svenska; the Swedish half reads "Tryck på Tala för att börja".
+- Demo conversation, twice (1.2 s pause setting): both Swedish answers recognized word for word
+  ("Den ligger två gator härifrån till vänster."). Recognizing a Swedish sentence after the
+  pause took 0.47-0.59 s, against 0.08-0.39 s for English. End of speech to spoken translation:
+  Swedish 2.0-2.2 s, English 1.7-2.3 s.
+- While Swedish is spoken both halves show "…", and the Swedish speaker gets the Översätt button.
+- Language detection named every Swedish sentence `sv` from 1.5 s on.
+- Both voices play: male (nst) in the demo, female (lisa) in Settings, *Try the voice*.
+- Memory with English and Swedish loaded: 1.68 GB (`dumpsys meminfo`), against 1.10 GB for
+  English and Spanish.
+
+**What was done**
+- **Per-sentence recognition:** a pack can say `"recognizer": "per_sentence"` (default
+  `streaming`; kept in `pack.json`). `SentenceAsrEngine` runs Parakeet TDT 0.6B v3 once per
+  sentence, when the listener finishes it after the pause or the Translate button. Until then
+  its text is "…". No change to the listener's design: it is another `AsrEngine`.
+- **Catalog:** Swedish pack (842 MB): Parakeet, Mozilla sv↔en 1.0, voices lisa (female) and
+  nst (male). Sources and licenses in `docs/models.md`.
+- A partial that comes to nothing (the model finds no words) is taken back from the screen.
+- Language detection counts Norwegian and Danish as Swedish (not measured yet).
+- Swedish screen texts and demo answers, and a Swedish sample in *Try the voice*.
+- The low-memory warning asks for 1.7 GB free when the other language is per-sentence.
+- 155 unit tests pass.
+
+**Not yet:** a real two-person test with Swedish through the mic. The download of the full pack in
+the app. Mozilla's sv→en model turned "50 kronor" into "$50". No in-app credits page yet
+(Parakeet is CC BY 4.0, like the Spanish and French voices). An older app version that reads the
+new catalog would offer Svenska but could not use it.
+
+**How to test**
+1. `./gradlew installDebug`. Conversation: tap the language button, *Add a language*, Svenska
+   (842 MB; use Wi-Fi).
+2. Tap Speak and talk English; let someone answer in Swedish. Their words appear after each
+   sentence; "…" shows while they speak.
+3. `adb logcat -s PIPE`: `asr final lang=sv … finish=` is the time the Swedish sentence took.
+
 ## Spike: Swedish and Turkish with a per-sentence recognizer (2026-12-07)
 
 **Question:** can Swedish and Turkish, which have no streaming recognizer, use one that runs

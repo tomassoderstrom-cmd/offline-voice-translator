@@ -46,6 +46,13 @@ def asr(lang):
               ["encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt"])
 
 
+def parakeet():
+    """NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0), run once per sentence. For languages with no
+    streaming model (Swedish); one model covers 25 European languages. Spike: docs/models.md."""
+    return hf("csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+              ["encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"])
+
+
 def tts(voice):
     return hf(f"csukuangfj/vits-piper-{voice}", [f"{voice}.onnx", "tokens.txt"])
 
@@ -118,6 +125,16 @@ catalog = {
                         "voice_upmc": tts("fr_FR-upmc-medium")},
          "voices": [voice("female", "fr_FR-upmc-medium", speaker=0),
                     voice("male", "fr_FR-upmc-medium", speaker=1)]},
+        # No streaming recognizer exists for Swedish, so its words appear after each sentence.
+        {"lang": "sv", "name": "Svenska", "version": 1, "recognizer": "per_sentence",
+         "components": {"asr": parakeet(),
+                        "mt_to_en": mozilla(records, "sv", "en", "1.0"),
+                        "mt_from_en": mozilla(records, "en", "sv", "1.0"),
+                        # Genders checked by pitch: lisa about 190 Hz, nst about 77 Hz.
+                        "voice_lisa": tts("sv_SE-lisa-medium"),
+                        "voice_nst": tts("sv_SE-nst-medium")},
+         "voices": [voice("female", "sv_SE-lisa-medium"),
+                    voice("male", "sv_SE-nst-medium")]},
     ],
 }
 path = pathlib.Path(__file__).resolve().parent.parent / "catalog.json"

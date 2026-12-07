@@ -132,8 +132,9 @@ Why: the app assumes the other person speaks next. When the same person carries 
 ### M8 (optional) — More languages and release
 - Add packs for Swedish, French and German. French and German are in the catalog, with an
   Add language list and a chooser for the other person's language (English stays the owner's
-  side). Swedish (and Turkish) have no streaming recognizer yet; they need a spike with a
-  recognizer that works after each sentence.
+  side). Swedish has no streaming recognizer, so it uses the Risks fallback: Parakeet, run once
+  after each sentence (spike and choice in `docs/models.md`, added 2026-12-08). Turkish has no
+  recognizer good enough yet.
 - Release APK on GitHub Releases (also a mirror for pack files, see Language pack format).
 
 ## 4. Risks
@@ -141,7 +142,7 @@ Why: the app assumes the other person speaks next. When the same person carries 
 | Risk | Mitigation |
 |---|---|
 | Building Bergamot for Android is hard (NDK/Rust) | Handle it in M0, before any UI work. Reuse davidv's proven approach. |
-| Streaming ASR quality for some languages | Fallback: VAD-chunked Whisper (non-streaming) for languages without a good streaming model. Captions then appear per phrase rather than per word. |
+| Streaming ASR quality for some languages | Fallback: a non-streaming model run after each VAD pause, for languages without a good streaming model. Captions then appear per sentence rather than per word. Swedish uses Parakeet TDT 0.6B v3 (Whisper was too slow or too inaccurate, see `docs/models.md`). |
 | RAM: ASR + MT + TTS loaded at once | Use int8 models. Load only the two active languages. Measure in M5. |
 | Echo / the app hearing itself | Half-duplex mute during playback. |
 | Model licenses | Recorded in `docs/models.md` (M0). The app is GPL-3.0 because sherpa-onnx 1.13.8 includes espeak-ng (GPL-3.0). |

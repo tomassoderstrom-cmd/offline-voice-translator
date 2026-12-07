@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.voicetranslator.BuildConfig
 import app.voicetranslator.TranslatorApp
 import app.voicetranslator.packs.CatalogState
+import app.voicetranslator.packs.PackEntry
 import app.voicetranslator.packs.SetupDownload
 import app.voicetranslator.packs.setupDownload
 import app.voicetranslator.packs.languageName
@@ -74,6 +75,7 @@ import app.voicetranslator.pipeline.findMissingPack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /** What each half says, in that person's own language. */
 private class SideText(
@@ -132,6 +134,17 @@ private val sideTexts = mapOf(
                 "3. L'autre personne répond. Inutile de toucher : le téléphone l'écoute ensuite."
         },
     ),
+    "sv" to SideText(
+        speak = "Tala", translate = "Översätt", listening = "Jag lyssnar… tala svenska",
+        othersTurn = "Den andra personen talar", translating = "Översätter…", speaking = "Spelar upp översättningen",
+        loading = "Förbereder…", idle = "Tryck på Tala för att börja",
+        howTo = { other ->
+            "1. Tryck på Tala och prata.\n" +
+                "2. Gör en paus, eller tryck på Översätt, så säger telefonen det på $other.\n" +
+                "3. Den andra personen svarar. Du behöver inte trycka: telefonen lyssnar på hen sedan.\n\n" +
+                "Texten visas när du har pratat klart, inte medan du talar."
+        },
+    ),
 )
 
 /** Language names as the phone's owner reads them: each in its own language, as in the catalog. */
@@ -139,6 +152,17 @@ private fun ownerName(lang: String) = languageName(lang)
 
 /** About 1 GB is in use with every model loaded (measured in M6); warn below this much free memory. */
 private const val MEMORY_NEEDED_BYTES = 1_000_000_000L
+
+/** With a per-sentence language (Swedish, Parakeet) it is about 1.7 GB (measured 2026-12-08). */
+private const val MEMORY_NEEDED_PER_SENTENCE_BYTES = 1_700_000_000L
+
+/** Free memory a conversation with [far] needs, by the kind of speech model its pack has. */
+private fun memoryNeeded(app: TranslatorApp, far: String): Long =
+    if (PackEntry.readFrom(File(app.packManager.packsDir, far))?.recognizer == PackEntry.PER_SENTENCE) {
+        MEMORY_NEEDED_PER_SENTENCE_BYTES
+    } else {
+        MEMORY_NEEDED_BYTES
+    }
 
 /**
  * The conversation (PLAN.md decision 2): the screen is split in two. The bottom half is for the
@@ -212,7 +236,7 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
 
     fun onSpeak(side: Side) = when {
         pipeline.isRunning -> pipeline.tap(side)
-        !pipeline.modelsLoaded && memoryIsLow(context) -> lowMemorySide = side
+        !pipeline.modelsLoaded && memoryIsLow(context, memoryNeeded(app, far)) -> lowMemorySide = side
         else -> start(side)
     }
 
@@ -272,10 +296,10 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     }
 }
 
-private fun memoryIsLow(context: Context): Boolean {
+private fun memoryIsLow(context: Context, needed: Long): Boolean {
     val info = ActivityManager.MemoryInfo()
     (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(info)
-    return info.lowMemory || info.availMem < MEMORY_NEEDED_BYTES
+    return info.lowMemory || info.availMem < needed
 }
 
 /**

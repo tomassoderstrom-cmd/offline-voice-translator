@@ -142,7 +142,8 @@ private fun Loading() = Box(Modifier.fillMaxWidth().padding(16.dp), contentAlign
 
 @Composable
 private fun MoreLanguagesNote() = Text(
-    "More languages will come once there is offline speech recognition for them that keeps up with live speech.",
+    "More languages will come once there is offline speech recognition for them. In some, such as Swedish, " +
+        "the words appear after each sentence rather than while the person speaks.",
     style = MaterialTheme.typography.bodySmall,
     modifier = Modifier.padding(top = 12.dp),
 )

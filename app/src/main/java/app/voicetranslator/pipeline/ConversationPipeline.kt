@@ -267,7 +267,10 @@ class ConversationPipeline(
                 val to = lang(speaker.other)
                 when (heard) {
                     is Heard.Partial -> {
-                        _state.update { it.copy(partial = heard.text) }
+                        _state.update {
+                            // An empty partial takes back the last one, and its live translation with it.
+                            if (heard.text.isEmpty()) it.copy(partial = "", partialTranslation = "") else it.copy(partial = heard.text)
+                        }
                         // Live translated caption, at most one at a time, about twice a second.
                         val now = clock()
                         if (heard.text.isNotBlank() && liveJob?.isActive != true &&

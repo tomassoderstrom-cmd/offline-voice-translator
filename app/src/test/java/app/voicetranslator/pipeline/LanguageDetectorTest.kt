@@ -25,6 +25,11 @@ class LanguageDetectorTest {
     }
 
     @Test
+    fun norwegianAndDanishCountAsSwedish() {
+        for (near in listOf("no", "nn", "da")) assertEquals(near, "sv", conversationLanguage(near, listOf("en", "sv")))
+    }
+
+    @Test
     fun anyOtherLanguageIsNeither() {
         for (other in listOf("sv", "no", "da", "de", "ja", "")) assertNull(other, conversationLanguage(other, enEs))
     }

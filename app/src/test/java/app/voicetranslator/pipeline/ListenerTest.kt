@@ -460,6 +460,28 @@ class ListenerTest {
     }
 
     @Test
+    fun aSentenceThatComesToNothingTakesBackItsPartial() = runTest {
+        // Like the per-sentence engine: "…" while hearing speech, then the model finds no words.
+        class Empty : AsrStream {
+            var heard = false
+            override fun accept(samples: FloatArray) { heard = true }
+            override fun decode() = if (heard) SentenceAsrEngine.HEARING else ""
+            override fun finish() = ""
+            override fun close() {}
+        }
+        installFake("en")
+        val l = Listener(
+            packsDir, installed,
+            createEngine = { object : AsrEngine { override fun newStream() = Empty(); override fun close() {} } },
+            createPauseDetector = { FakePauses() },
+            dispatcher = StandardTestDispatcher(testScheduler),
+            log = { logs += it },
+        )
+        val heard = l.listen("en", audio(1, 1, -1)).toList()
+        assertEquals(listOf(Heard.Partial(SentenceAsrEngine.HEARING), Heard.Partial("")), heard)
+    }
+
+    @Test
     fun theDetectorIsLoadedOnceAndKept() = runTest {
         installFake("en"); installFake("es")
         val l = listener(testScheduler)

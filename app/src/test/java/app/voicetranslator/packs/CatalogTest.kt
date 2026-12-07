@@ -138,6 +138,9 @@ class CatalogTest {
         // Every voice needs the shared espeak data, which lives in the always-installed English pack.
         assertTrue(c.pack(HUB_LANGUAGE)!!.components.getValue("espeak").single().unzip)
         assertTrue(c.pack("es")!!.components.keys.containsAll(listOf("asr", "mt_to_en", "mt_from_en")))
+        // Swedish has no streaming model, so it is recognized after each sentence (docs/models.md).
+        assertEquals(PackEntry.PER_SENTENCE, c.pack("sv")!!.recognizer)
+        assertEquals(PackEntry.STREAMING, c.pack("es")!!.recognizer)
         // Every pack offers both voices (Settings has one Female / Male switch for all languages).
         for (pack in c.packs) {
             assertTrue("${pack.lang} female voice", pack.voice(Gender.FEMALE) != null)

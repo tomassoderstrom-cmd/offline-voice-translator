@@ -80,6 +80,12 @@ data class PackEntry(
     val components: Map<String, List<PackFile>>,
     /** Speaking voices, one per gender. Empty in catalogs older than voice choice. */
     val voices: List<Voice> = emptyList(),
+    /**
+     * What kind of speech model the `asr` component is: [STREAMING] (Kroko, words appear while
+     * the person speaks) or [PER_SENTENCE] (Parakeet, run once after each pause; used where no
+     * streaming model exists, see docs/models.md). Missing in older catalogs, which were all streaming.
+     */
+    val recognizer: String = STREAMING,
 ) {
     val totalBytes: Long get() = components.values.sumOf { files -> files.sumOf { it.bytes } }
 
@@ -100,6 +106,8 @@ data class PackEntry(
     }
 
     companion object {
+        const val STREAMING = "streaming"
+        const val PER_SENTENCE = "per_sentence"
         private const val PACK_FILE = "pack.json"
         private val json = Json { ignoreUnknownKeys = true }
 
