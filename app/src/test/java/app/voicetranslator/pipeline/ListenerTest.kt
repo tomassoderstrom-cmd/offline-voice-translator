@@ -2,6 +2,7 @@ package app.voicetranslator.pipeline
 
 import app.voicetranslator.packs.InstalledPacks
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -66,7 +67,12 @@ class ListenerTest {
 
     private class FakePauses : PauseDetector {
         var closed = false
-        override fun accept(samples: FloatArray) = samples[0].toInt() == -1
+        override var hearingSpeech = false
+        override fun accept(samples: FloatArray): Boolean {
+            val code = samples[0].toInt()
+            hearingSpeech = code > 0 || code == -2
+            return code == -1
+        }
         override fun close() { closed = true }
     }
 
@@ -82,7 +88,11 @@ class ListenerTest {
         log = { logs += it },
     )
 
-    private fun audio(vararg codes: Int) = flowOf(*codes.map { floatArrayOf(it.toFloat()) }.toTypedArray())
+    /** 100 ms chunks, like the mic, so silence time is realistic. The first sample is the code. */
+    private fun audio(vararg codes: Int) =
+        flowOf(*codes.map { FloatArray(1_600).apply { this[0] = it.toFloat() } }.toTypedArray())
+
+    private fun silence(seconds: Int) = IntArray(seconds * 10)
 
     @Test
     fun partialsGrowAndAPauseMakesThemFinal() = runTest {
@@ -184,5 +194,52 @@ class ListenerTest {
             assertEquals(PackUnavailableException.Reason.PACK_OUTDATED, e.reason)
             assertEquals("en", e.lang)
         }
+    }
+
+    // ---- Turning the mic off after silence ----
+
+    @Test
+    fun theMicTurnsOffAfterTheSilenceTimeout() = runTest {
+        installFake("en")
+        val consumed = mutableListOf<Int>()
+        val codes = intArrayOf(1, -1) + silence(10) + intArrayOf(5)
+        val audio = audio(*codes).onEach { consumed += it[0].toInt() }
+        val heard = listener(testScheduler).listen("en", audio, silenceTimeoutSeconds = 10).toList()
+        assertEquals(listOf(Heard.Partial("w1"), Heard.Final("w1"), Heard.SilenceTimeout(10)), heard)
+        assertTrue("audio after the timeout is never read", 5 !in consumed)
+        assertTrue(logs.any { it.startsWith("asr mic off lang=en after 10s") })
+    }
+
+    @Test
+    fun speechRestartsTheSilenceClock() = runTest {
+        installFake("en")
+        val codes = silence(9) + intArrayOf(1, -1) + silence(9) + intArrayOf(2, -1)
+        val heard = listener(testScheduler).listen("en", audio(*codes), silenceTimeoutSeconds = 10).toList()
+        assertTrue(heard.none { it is Heard.SilenceTimeout })
+        assertEquals(listOf(Heard.Final("w1"), Heard.Final("w2")), heard.filterIsInstance<Heard.Final>())
+    }
+
+    @Test
+    fun silenceBeforeAnyoneSpeaksAlsoCounts() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(*silence(10)), silenceTimeoutSeconds = 10).toList()
+        assertEquals(listOf(Heard.SilenceTimeout(10)), heard)
+    }
+
+    @Test
+    fun zeroMeansTheMicStaysOn() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(*silence(30)), silenceTimeoutSeconds = 0).toList()
+        assertTrue(heard.isEmpty())
+    }
+
+    @Test
+    fun wordsBeingSpokenWhenTheTimeoutHitsAreKept() = runTest {
+        installFake("en")
+        // A held-back word, then silence without a pause being reported: the timeout must still finish it.
+        val codes = intArrayOf(1, -2) + silence(10)
+        val heard = listener(testScheduler).listen("en", audio(*codes), silenceTimeoutSeconds = 10).toList()
+        assertEquals(Heard.Final("w1 late"), heard.filterIsInstance<Heard.Final>().single())
+        assertEquals(Heard.SilenceTimeout(10), heard.last())
     }
 }

@@ -1,5 +1,30 @@
 # Progress
 
+## After M4: the mic turns itself off after silence (2026-12-07)
+
+**What was done**
+- Settings has "Turn off the microphone": 5 s, 10 s (default), 30 s, 1 min or Never. It counts
+  time without speech (Silero VAD), so the mic stays on while people keep talking, and it also
+  turns off if nobody says anything after it is switched on.
+- `Listener.listen` takes the timeout, stops reading the mic when it runs out, finishes any
+  sentence in progress, and emits `Heard.SilenceTimeout`. The log says
+  `asr mic off lang=en after 10s of silence`.
+- The test screen shows "Mic turned off after 10 s of silence." and while listening says the
+  mic also turns off after that many seconds of silence.
+- 59 unit tests pass (5 new: timeout, speech restarts the count, silence before speaking,
+  Never, a sentence in progress is kept).
+
+**Tested on the Xiaomi 11T:** the choice is saved (checked in the settings file). With 10 s,
+the mic stayed on through 7 sentences of talk in the room, then turned off by itself after
+10 s of quiet and showed the message.
+
+**Text Tomas did not say:** during the M4 test, words appeared while Tomas was silent. That
+text cannot be recovered: the app deliberately never logs or stores what it hears, and the
+screen was cleared when the app was reinstalled. The log has very short sentences (3-25
+characters) that are likely candidates. Streaming models often turn breathing or room noise
+into short words. A possible fix is to give the recognizer only the audio the VAD marks as
+speech, so silence cannot become text.
+
 ## M4: Streaming speech recognition (done, 2026-12-07)
 
 **What was done**

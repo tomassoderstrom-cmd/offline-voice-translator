@@ -52,7 +52,7 @@ private val selfTestSentences = mapOf(
 
 /** The M4 test: speak and watch the words appear; a pause commits them. */
 @Composable
-fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
+fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker, micTimeoutSeconds: Int) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var listeningLang by remember { mutableStateOf<String?>(null) }
@@ -62,21 +62,23 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
     var error by remember { mutableStateOf<String?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var pendingLang by remember { mutableStateOf<String?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
 
     /** Stop ends the audio rather than cancelling, so the last sentence is still finished. */
     val stopRequested = remember { MutableStateFlow(false) }
 
-    fun run(lang: String, audio: Flow<FloatArray>) {
+    fun run(lang: String, audio: Flow<FloatArray>, timeoutSeconds: Int) {
         job?.cancel()
-        finals = emptyList(); partial = ""; error = null
+        finals = emptyList(); partial = ""; error = null; info = null
         listeningLang = lang
         stopRequested.value = false
         job = scope.launch {
             try {
-                listener.listen(lang, audio.takeWhile { !stopRequested.value }).collect { heard ->
+                listener.listen(lang, audio.takeWhile { !stopRequested.value }, timeoutSeconds).collect { heard ->
                     when (heard) {
                         is Heard.Partial -> partial = heard.text
                         is Heard.Final -> { finals = finals + heard.text; partial = "" }
+                        is Heard.SilenceTimeout -> info = "Mic turned off after ${heard.seconds} s of silence."
                     }
                 }
             } catch (e: PackUnavailableException) {
@@ -99,7 +101,7 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
 
     // Recording is only started after the permission check below.
     @SuppressLint("MissingPermission")
-    fun startMic(lang: String) = run(lang, mic.frames())
+    fun startMic(lang: String) = run(lang, mic.frames(), micTimeoutSeconds)
 
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
@@ -138,7 +140,7 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
                 repeat(20) { emit(FloatArray(chunk)) }
             }
             Log.i("PIPE", "asr self-test lang=$lang speech=${samples.size * 1000L / mic.sampleRate}ms")
-            run(lang, audio)
+            run(lang, audio, timeoutSeconds = 0)
         }
     }
 
@@ -166,7 +168,8 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
         if (listeningLang != null) {
             // The mic stays on across sentences, so say so the whole time it is on.
             Text(
-                "Mic on. A pause ends a sentence; Stop turns the mic off.",
+                "Mic on. A pause ends a sentence; Stop turns the mic off" +
+                    if (micTimeoutSeconds > 0) ", and so do $micTimeoutSeconds s of silence." else ".",
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -179,6 +182,7 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
             }) { Text("Open app settings") }
         }
+        info?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }

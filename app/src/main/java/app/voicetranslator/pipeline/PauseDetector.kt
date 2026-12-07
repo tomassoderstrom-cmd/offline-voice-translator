@@ -15,6 +15,9 @@ import java.io.File
 interface PauseDetector : AutoCloseable {
     /** Feeds 16 kHz audio. True if speech was followed by a long enough pause in this chunk. */
     fun accept(samples: FloatArray): Boolean
+
+    /** True while the last audio fed in sounds like speech. */
+    val hearingSpeech: Boolean
 }
 
 /** Silero VAD, a small neural network that tells speech from noise and silence. */
@@ -44,6 +47,8 @@ class SileroPauseDetector(model: File, pauseSeconds: Float = PAUSE_SECONDS) : Pa
         while (!vad.empty()) { vad.pop(); ended = true }
         return ended
     }
+
+    override val hearingSpeech: Boolean get() = vad.isSpeechDetected()
 
     override fun close() = vad.release()
 

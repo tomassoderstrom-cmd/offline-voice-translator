@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,6 +21,9 @@ sealed interface Heard {
 
     /** The utterance ended (a pause, or the mic was turned off). This text is final. */
     data class Final(val text: String) : Heard
+
+    /** Nobody spoke for the silence timeout, so listening stopped (the flow ends after this). */
+    data class SilenceTimeout(val seconds: Int) : Heard
 }
 
 /**
@@ -47,8 +51,12 @@ class Listener(
      * Recognizes [audio] (16 kHz chunks) in [lang]. Emits a [Heard.Partial] whenever the text
      * changes and a [Heard.Final] after each pause. When [audio] ends (mic off), the last
      * utterance is finished too. Only one recognition runs at a time.
+     *
+     * If nobody speaks for [silenceTimeoutSeconds] (counted from the start or from the last
+     * speech), listening stops by itself with [Heard.SilenceTimeout]. 0 means never. Silence
+     * is measured in audio time, so it does not depend on how fast the phone decodes.
      */
-    fun listen(lang: String, audio: Flow<FloatArray>): Flow<Heard> = flow {
+    fun listen(lang: String, audio: Flow<FloatArray>, silenceTimeoutSeconds: Int = 0): Flow<Heard> = flow {
         mutex.withLock {
             val engine = engineFor(AsrFiles.resolve(packsDir, installed, lang))
             val pauses = createPauseDetector(SileroPauseDetector.modelFile(packsDir, installed))
@@ -81,21 +89,33 @@ class Listener(
                     decodeNanos = 0
                 }
 
-                audio.collect { chunk ->
+                val timeoutNanos = silenceTimeoutSeconds * 1_000_000_000L
+                var silentNanos = 0L // audio since the last speech
+                var timedOut = false
+
+                // takeWhile stops the audio (and so the mic) on the chunk after the timeout.
+                audio.takeWhile { !timedOut }.collect { chunk ->
                     val t = clock()
                     stream.accept(chunk)
                     val now = stream.decode()
                     val paused = pauses.accept(chunk)
                     decodeNanos += clock() - t
-                    audioNanos += chunk.size * 1_000_000_000L / SAMPLE_RATE
+                    val chunkNanos = chunk.size * 1_000_000_000L / SAMPLE_RATE
+                    audioNanos += chunkNanos
+                    silentNanos = if (pauses.hearingSpeech) 0 else silentNanos + chunkNanos
                     if (now != text) {
                         text = now
                         emit(Heard.Partial(now))
                     }
                     if (paused) finishUtterance("pause", more = true)
+                    if (timeoutNanos > 0 && silentNanos >= timeoutNanos) timedOut = true
                 }
                 // The mic was turned off: whatever was being said is final now.
-                finishUtterance("stop", more = false)
+                finishUtterance(if (timedOut) "timeout" else "stop", more = false)
+                if (timedOut) {
+                    log("asr mic off lang=$lang after ${silenceTimeoutSeconds}s of silence")
+                    emit(Heard.SilenceTimeout(silenceTimeoutSeconds))
+                }
             } finally {
                 stream.close()
                 pauses.close()
