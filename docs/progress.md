@@ -1,5 +1,29 @@
 # Progress
 
+## Spike: Swedish and Turkish with a per-sentence recognizer (2026-12-07)
+
+**Question:** can Swedish and Turkish, which have no streaming recognizer, use one that runs
+once per sentence after the pause, at most about 1.5 s slower than the streaming languages?
+
+**Setup:** a throwaway app (`spike.asr`, outside the repo, not committed) ran 6 models on the
+Xiaomi 11T with 25 Swedish and 25 Turkish FLEURS sentences (4.4-9.8 s) and 2-4 s cuts of them.
+Full tables, sizes, licenses and checksums: "Swedish and Turkish" in `docs/models.md`.
+
+**Result**
+- **Swedish: go, with Parakeet TDT 0.6B v3.** 20 % word errors (the best), 0.4-0.7 s for 2-5 s
+  sentences, 1.1 s median for 7.6 s ones. Costs 670 MB and about 1 GB of memory; runs on our
+  pinned sherpa-onnx 1.13.8.
+- **Turkish: no-go for now.** Whisper small is accurate enough (25 %) but takes 5.6 s per
+  sentence; Omnilingual 300M is faster (0.3 s per second of speech) but gets 33 % of the words
+  wrong. Whisper tiny and base are both too inaccurate for either language (49-89 %).
+- Fits the current `AsrStream` interface: no architecture change. Captions for Swedish would
+  appear per sentence.
+
+**Not yet tested:** real voices through the mic, memory with English and Swedish loaded
+together, and whether language detection keeps Norwegian and Danish on the Swedish side.
+
+**Uninstall the spike app:** `adb uninstall spike.asr` (it also holds about 2 GB of test models).
+
 ## M8: Add language, German and French (2026-12-07)
 
 **Tested on the phone (Xiaomi 11T)**
