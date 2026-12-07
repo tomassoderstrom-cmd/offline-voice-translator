@@ -72,6 +72,23 @@ class Speaker(
         }
     }
 
+    /**
+     * Synthesizes [text] without playing it and returns the audio and its sample rate. Used by the
+     * debug self-test that feeds a synthesized voice to speech recognition.
+     */
+    suspend fun render(text: String, lang: String, gender: Gender): Pair<FloatArray, Int> = mutex.withLock {
+        withContext(ttsThread) {
+            val files = VoiceFiles.resolve(packsDir, installed, lang, gender)
+            val tts = engineFor(files)
+            val chunks = mutableListOf<FloatArray>()
+            tts.synthesize(text, files.speaker, 1f) { chunks += it; true }
+            val out = FloatArray(chunks.sumOf { it.size })
+            var i = 0
+            for (c in chunks) { c.copyInto(out, i); i += c.size }
+            out to tts.sampleRate
+        }
+    }
+
     /** Loads the voice, unless the same model is already loaded. */
     private fun engineFor(files: VoiceFiles): TtsEngine {
         engine?.let { if (engineKey == files.key) return it }

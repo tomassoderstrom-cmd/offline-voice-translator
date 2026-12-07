@@ -25,8 +25,10 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Conversation", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
-        Text("Spoken conversation arrives in a later version. Until then you can try translating typed text.")
+        Text("The full conversation arrives in a later version. Until then you can try its parts here.")
         OutlinedButton(onClick = onOpenLanguages) { Text("Open Languages") }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        ListenTest(app.listener, app.mic, app.speaker)
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
         TranslateTest(app.translator)
     }

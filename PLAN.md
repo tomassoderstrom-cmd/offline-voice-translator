@@ -31,7 +31,7 @@ Mic ─► VAD/endpointing ─► Streaming ASR (per language) ─► partial te
 | Stage | Engine | Why |
 |---|---|---|
 | Speech recognition | sherpa-onnx **streaming Zipformer** models (e.g. `sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06`, `...-es-kroko-2025-08-06`) | True streaming, so partial text appears as you speak. Whisper is not streaming. |
-| End of speech | sherpa-onnx built-in endpoint rules (+ silero-vad if needed) | Decides when an utterance is finished. |
+| End of speech | Silero VAD in sherpa-onnx (the built-in endpoint rules were too slow with the Kroko models, see M4 in `docs/progress.md`) | Decides when an utterance is finished. |
 | Translation | Mozilla **Bergamot** (Firefox Translations models), via native bindings | Small, fast on CPU, open source. Models are one-way and mostly to/from English. |
 | Text-to-speech | **Piper** voices via sherpa-onnx | Natural, fast, many languages. |
 | UI | Kotlin + Jetpack Compose, Material 3 | Native, best fit for Claude Code. |

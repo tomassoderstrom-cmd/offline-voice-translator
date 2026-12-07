@@ -1,5 +1,67 @@
 # Progress
 
+## M4: Streaming speech recognition (done pending a speaking check, 2026-12-07)
+
+**What was done**
+- `MicRecorder` records 16 kHz mono audio in 100 ms chunks (the "voice recognition" mic source)
+  and stops when the caller stops collecting.
+- `SherpaAsrEngine` runs the streaming Kroko Zipformer models. `Listener` turns audio into
+  `Partial` text while someone speaks and `Final` text after a pause, keeps each language's model
+  loaded, and logs under `PIPE` (`asr final lang= reason=pause|stop chars= audio= decode= finish=`).
+- Pause detection uses **Silero VAD** (`SileroPauseDetector`, 0.5 s of silence), not
+  sherpa-onnx's built-in rules. See "Why VAD" below.
+- The Conversation tab has "Try listening": Speak English / Hablar español, live text, Stop. It
+  asks for the microphone permission on first use; if refused, it explains why and links to the
+  app's settings. Debug builds also have "Self-test" buttons that feed a synthesized voice instead
+  of the mic, so recognition can be checked without speaking.
+- Pack updates now reuse unchanged components (copied from the installed pack). English v3 added
+  the 644 KB VAD model, and updating to it downloaded only that file and took under 20 s
+  (the v1 to v2 update had fetched all 207 MB).
+- 54 unit tests pass (15 new: listener partials and finals, held-back words, streams per
+  utterance, stop, missing VAD model, update reuse, resampling).
+
+**Why VAD: what the phone showed**
+- The Kroko model updates its text in steps of about 1.3 s of audio, so each word appears up to
+  1.3 s after it is spoken, and the final punctuation up to 2.3 s after.
+- sherpa-onnx's pause rule counts from the last word the model emitted. With a 0.6 s rule, a
+  sentence ended 1.1 s after the speaker stopped in Spanish but 2.6 s in English, and a late "."
+  was sometimes split off as a sentence of its own.
+- Ending the stream with only 0.3 s of padding lost the last word ("airport").
+- Now Silero VAD hears the pause, and the stream is given 1.5 s of silence all at once. The model
+  decodes that in 58-95 ms and emits every remaining word, so nobody waits the 1.3 s.
+
+**Tested on the Xiaomi 11T** (self-test: a synthesized sentence pair, then silence)
+
+| | English | Spanish |
+|---|---|---|
+| Text | Exact, with punctuation | Exact, with accents and ¿ |
+| Final text after the audio ended | 0.4 s | 0.6 s |
+| Of which finishing the stream | 58-72 ms | 89-95 ms |
+| Decoding 4.2 s of speech, total | 336-361 ms | 413-433 ms |
+| Model load, first use | 3.1 s | 5.4 s |
+
+- The two sentences in each test were not split apart, so a short breath between sentences does
+  not end the utterance.
+- Memory: about 690 MB with both speech models and one voice loaded.
+- Bug found and fixed: sherpa-onnx aborts the whole app if one stream gets two sample rates. All
+  audio is now 16 kHz (the self-test resamples the voice), and each utterance gets a fresh stream.
+
+**Not yet checked:** a real person speaking into the mic, and the permission prompt (the app has
+not asked yet on this phone). Real speech in a room may need the 0.5 s pause raised.
+
+**Notes for M5**
+- Model load takes 3-5 s, so load both languages' speech models when a conversation opens
+  (`Listener.preload`).
+- Expected time from end of speech to spoken translation: about 0.5 s pause + 0.1 s finish +
+  0.1 s translation + 0.2 s until the voice starts, so about 0.9 s against the 1.5 s target.
+
+**How to test**
+1. Languages: update English to version 3 if it says Update.
+2. Conversation tab: press "Speak English", allow the microphone, and say a sentence or two with
+   a pause between them. Words appear in italics as you talk; after a pause they become normal text.
+3. Press Stop in the middle of a sentence: it is finished, not lost. Repeat with "Hablar español".
+4. `adb logcat -s PIPE` shows one `asr final` line per sentence.
+
 ## M3: Translation (done, 2026-12-07)
 
 **What was done**

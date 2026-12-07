@@ -1,0 +1,125 @@
+package app.voicetranslator.pipeline
+
+import android.util.Log
+import app.voicetranslator.packs.InstalledPacks
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** What the recognizer heard. */
+sealed interface Heard {
+    /** The utterance so far. Replaces the previous [Partial]; may still change. */
+    data class Partial(val text: String) : Heard
+
+    /** The utterance ended (a pause, or the mic was turned off). This text is final. */
+    data class Final(val text: String) : Heard
+}
+
+/**
+ * Turns 16 kHz audio into text, one language at a time. Keeps every speech model it has loaded,
+ * so in a conversation both languages are ready. A [PauseDetector] decides when an utterance
+ * ends. Everything runs on one dedicated thread (CLAUDE.md rule 4).
+ */
+class Listener(
+    private val packsDir: File,
+    private val installed: InstalledPacks,
+    private val createEngine: (AsrFiles) -> AsrEngine,
+    private val createPauseDetector: (File) -> PauseDetector,
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val clock: () -> Long = System::nanoTime,
+    private val log: (String) -> Unit = { Log.i("PIPE", it) },
+) {
+    private class Loaded(val key: String, val engine: AsrEngine)
+
+    /** Loaded engines by language. The key includes the pack version, so an updated pack reloads. */
+    private val engines = mutableMapOf<String, Loaded>()
+    private val mutex = Mutex()
+
+    /**
+     * Recognizes [audio] (16 kHz chunks) in [lang]. Emits a [Heard.Partial] whenever the text
+     * changes and a [Heard.Final] after each pause. When [audio] ends (mic off), the last
+     * utterance is finished too. Only one recognition runs at a time.
+     */
+    fun listen(lang: String, audio: Flow<FloatArray>): Flow<Heard> = flow {
+        mutex.withLock {
+            val engine = engineFor(AsrFiles.resolve(packsDir, installed, lang))
+            val pauses = createPauseDetector(SileroPauseDetector.modelFile(packsDir, installed))
+            var stream = engine.newStream()
+            try {
+                var text = ""
+                var audioNanos = 0L // audio in the current utterance
+                var decodeNanos = 0L // time spent decoding it
+
+                // Ends the utterance: makes the model emit its last words, and if more audio can
+                // follow, starts a new stream for the next utterance.
+                suspend fun finishUtterance(reason: String, more: Boolean) {
+                    val t = clock()
+                    val final = stream.finish()
+                    val finishNanos = clock() - t
+                    if (more) {
+                        stream.close()
+                        stream = engine.newStream()
+                    }
+                    if (final.isNotEmpty()) {
+                        if (final != text) emit(Heard.Partial(final))
+                        log(
+                            "asr final lang=$lang reason=$reason chars=${final.length} audio=${audioNanos / 1_000_000}ms " +
+                                "decode=${(decodeNanos + finishNanos) / 1_000_000}ms finish=${finishNanos / 1_000_000}ms",
+                        )
+                        emit(Heard.Final(final))
+                    }
+                    text = ""
+                    audioNanos = 0
+                    decodeNanos = 0
+                }
+
+                audio.collect { chunk ->
+                    val t = clock()
+                    stream.accept(chunk)
+                    val now = stream.decode()
+                    val paused = pauses.accept(chunk)
+                    decodeNanos += clock() - t
+                    audioNanos += chunk.size * 1_000_000_000L / SAMPLE_RATE
+                    if (now != text) {
+                        text = now
+                        emit(Heard.Partial(now))
+                    }
+                    if (paused) finishUtterance("pause", more = true)
+                }
+                // The mic was turned off: whatever was being said is final now.
+                finishUtterance("stop", more = false)
+            } finally {
+                stream.close()
+                pauses.close()
+            }
+        }
+    }.flowOn(dispatcher)
+
+    /** Loads [lang]'s model now, so the first words are not delayed by it. */
+    suspend fun preload(lang: String) = mutex.withLock {
+        withContext(dispatcher) { engineFor(AsrFiles.resolve(packsDir, installed, lang)) }
+        Unit
+    }
+
+    private fun engineFor(files: AsrFiles): AsrEngine {
+        engines[files.lang]?.let { if (it.key == files.key) return it.engine }
+        engines.remove(files.lang)?.engine?.close()
+        val t = clock()
+        val engine = createEngine(files)
+        engines[files.lang] = Loaded(files.key, engine)
+        log("asr loaded ${files.key} in ${(clock() - t) / 1_000_000}ms")
+        return engine
+    }
+
+    companion object {
+        const val SAMPLE_RATE = SherpaAsrEngine.SAMPLE_RATE
+    }
+}
