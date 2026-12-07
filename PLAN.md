@@ -41,6 +41,7 @@ Mic ─► VAD/endpointing ─► Streaming ASR (per language) ─► partial te
 1. **English is the hub.** It is always installed. Every other language pack contains xx→en and en→xx models. Non-English pairs (e.g. es↔sv) chain two models: slower, but they still work.
 2. **Who is speaking (v1): split-screen, tap your side.** The screen is split in two. The top half is rotated 180° for the person across the table. Each half has a large mic button in that person's language. This removes language-detection errors and the latency they would add.
    *v2 option:* "auto mode" runs both streaming recognizers in parallel and keeps the one with higher confidence. Build it only after v1 works.
+   *Turn-taking (decided 2026-12-07):* once a conversation starts, the mic stays on between sentences. After each translation it listens in the other person's language, since they usually answer. If the same person goes on, they tap their side to switch back. The mic turns off after the silence timeout in Settings (default 10 s). Chosen for latency: nobody has to tap between turns, and no words are lost while a mic starts.
 3. **Half-duplex audio.** The mic is muted while the translation is playing, so the app doesn't transcribe its own voice.
 4. **Live translated captions.** Partial ASR text is re-translated about every 500 ms and shown on the listener's half. Bergamot is fast enough for this. The final translation replaces the partial one when the utterance ends.
 5. **Nothing heavy in the APK.** All models are downloaded into the app's internal storage (`filesDir/packs/<lang>/`). Target APK size is under 80 MB.
@@ -100,6 +101,7 @@ Each milestone ends with something to test on a real phone. Don't start the next
 
 ### M5 — Full conversation pipeline
 - Split-screen conversation UI, tap-your-side mic, the full chain, half-duplex muting.
+- The mic stays on and switches language after each translation (decision 2).
 - Live translated captions on the listener's side.
 - Timing log for each stage.
 - **Done when:** a real two-person English↔Spanish exchange works, and the median time from end of speech to start of spoken translation is under 1.5 s.
