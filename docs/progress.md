@@ -1,5 +1,42 @@
 # Progress
 
+## M1: Skeleton and pack manager (done, 2026-12-07)
+
+**What was done**
+- Compose app with three tabs: Conversation and Settings (placeholders), and Languages.
+- Languages screen: each pack shows its size and Install, a progress bar with Cancel, or Delete
+  (with a confirmation). English shows "always needed" and has no Delete.
+- `catalog.json` lives in the GitHub repo
+  (`tomassoderstrom-cmd/offline-voice-translator`) and is rebuilt with `tools/make_catalog.py`.
+  The app saves the last copy it downloaded, so the list still shows offline.
+- Downloads run in a WorkManager job with a notification, resume after interruptions, check
+  every file's sha256, and install with one folder rename. Errors shown: not enough storage,
+  damaged download, no internet.
+- Approved new libraries: Navigation Compose, lifecycle-viewmodel-compose,
+  kotlinx-serialization-json; JUnit 4 and coroutines-test for tests.
+- 17 unit tests (`./gradlew test`) cover catalog checks, install, resume, checksum failure,
+  cancel, delete, out-of-storage and version updates.
+
+**Tested on the Xiaomi 11T**
+- Spanish (293 MB) installed with the app in the background. A network timeout halfway caused
+  an automatic retry, which resumed and finished. All 12 files matched their checksums on the phone.
+- After a forced restart, Spanish still showed as installed.
+- Delete: app data went from 286 MB to 0.6 MB, and free space on the phone grew by 286 MB.
+- Cancel during a download removed the partial files.
+
+**Known limits**
+- A retry that starts while the app is in the background has no notification (Android 12+
+  rule), so the system may pause it; it resumes later from where it stopped.
+- English was not installed in this test; it uses the same code path.
+- The compile SDK is 37.2 and targetSdk 37 (required by current AndroidX). The phone runs
+  Android 14, so Android 15+ behavior is untested.
+
+**How to test**
+1. `./gradlew installDebug`, open the app, go to Languages.
+2. Install Español, press Home, and watch the notification.
+3. When done, close the app from recents, reopen: Español shows "Installed".
+4. Delete it, then check Settings > Apps > Voice Translator > Storage.
+
 ## M0: Spike and verify (done, 2026-12-07)
 
 **What was done**

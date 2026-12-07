@@ -30,8 +30,16 @@ class PackDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         val pack = manager.cachedCatalog()?.pack(lang)
             ?: return Result.failure(error(ERROR_CATALOG))
 
-        runCatching { setForeground(foregroundInfo(pack.name, 0, pack.totalBytes)) }
-            .onFailure { Log.w(TAG, "could not start as a foreground download", it) }
+        // Android 12+ only allows this while the app is visible. A retry that starts in the
+        // background runs as normal background work instead: no notification, and the system
+        // may pause it, but the installer resumes where it stopped.
+        val inForeground = try {
+            setForeground(foregroundInfo(pack.name, 0, pack.totalBytes))
+            true
+        } catch (e: IllegalStateException) {
+            Log.i(TAG, "downloading ${pack.lang} without a notification: ${e.message}")
+            false
+        }
 
         return withContext(Dispatchers.IO) {
             var lastUpdate = 0L
@@ -45,7 +53,7 @@ class PackDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
                             // Called from the IO thread; these WorkManager calls are quick.
                             runBlocking {
                                 setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
-                                runCatching { setForeground(foregroundInfo(pack.name, done, total)) }
+                                if (inForeground) setForeground(foregroundInfo(pack.name, done, total))
                             }
                         }
                     },
