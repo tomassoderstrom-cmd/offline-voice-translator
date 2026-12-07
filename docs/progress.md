@@ -1,6 +1,6 @@
 # Progress
 
-## M2: Text-to-speech (done pending a listening check, 2026-12-07)
+## M2: Text-to-speech (done, 2026-12-07)
 
 **What was done**
 - sherpa-onnx 1.13.8 added. The build downloads the AAR once into `app/libs/` and checks its sha256.
@@ -31,7 +31,13 @@ network timeouts that retried and resumed on their own)
 Synthesis keeps pace with playback because writing to the audio buffer blocks, so "synth" time
 in the log is close to the speech length and is not a measure of raw speed.
 
-**Not yet checked:** a person listening that each voice sounds right and is the right gender.
+**Listening check:** Tomas listened to all four voices on the phone. Each sounds right and is
+the right gender.
+
+**How to test**
+1. Install English and Español in Languages.
+2. Settings: pick Female, press "Speak English" and "Hablar español". Repeat with Male.
+3. `adb logcat -s PIPE` shows load and first-audio times for each.
 
 **Notes for later milestones**
 - Loading a voice takes 1-1.8 s, and switching language reloads it. M5 must keep one voice per
