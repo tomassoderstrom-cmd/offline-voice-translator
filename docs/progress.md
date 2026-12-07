@@ -1,6 +1,6 @@
 # Progress
 
-## M4: Streaming speech recognition (done pending a speaking check, 2026-12-07)
+## M4: Streaming speech recognition (done, 2026-12-07)
 
 **What was done**
 - `MicRecorder` records 16 kHz mono audio in 100 ms chunks (the "voice recognition" mic source)
@@ -46,8 +46,11 @@
 - Bug found and fixed: sherpa-onnx aborts the whole app if one stream gets two sample rates. All
   audio is now 16 kHz (the self-test resamples the voice), and each utterance gets a fresh stream.
 
-**Not yet checked:** a real person speaking into the mic, and the permission prompt (the app has
-not asked yet on this phone). Real speech in a room may need the 0.5 s pause raised.
+**Speaking check (Tomas, on the phone):** text appeared live in English and Spanish. The log shows
+19 sentences made final by a pause (12 English, 7 Spanish), the longest 28 s of audio and
+190 characters. Finishing a sentence took 78-216 ms. Tomas found the mic staying on after each
+sentence surprising, so the screen now says "Mic on. A pause ends a sentence; Stop turns the mic
+off." whenever it listens. Whether the mic should stay on in a real conversation is decided in M5.
 
 **Notes for M5**
 - Model load takes 3-5 s, so load both languages' speech models when a conversation opens

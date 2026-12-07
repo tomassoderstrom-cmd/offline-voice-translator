@@ -163,7 +163,14 @@ fun ListenTest(listener: Listener, mic: MicRecorder, speaker: Speaker) {
                 }
             }
         }
-        if (listeningLang != null && finals.isEmpty() && partial.isEmpty()) Text("Listening…", fontStyle = FontStyle.Italic)
+        if (listeningLang != null) {
+            // The mic stays on across sentences, so say so the whole time it is on.
+            Text(
+                "Mic on. A pause ends a sentence; Stop turns the mic off.",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         for (text in finals) Text(text, style = MaterialTheme.typography.bodyLarge)
         if (partial.isNotEmpty()) Text(partial, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic)
         if (permissionDenied) {
