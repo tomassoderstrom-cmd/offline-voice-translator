@@ -22,10 +22,16 @@ android {
         versionName = "0.1.0"
         // arm64 for phones, x86_64 for the emulator (CLAUDE.md).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // Where the language list is downloaded from, tried in order. jsDelivr serves the same
+        // file from the GitHub repository through another network, so one host being down is not
+        // enough to stop downloads. Comma-separated because buildConfigField has no list type.
         buildConfigField(
             "String",
-            "CATALOG_URL",
-            "\"https://raw.githubusercontent.com/tomassoderstrom-cmd/offline-voice-translator/main/catalog.json\"",
+            "CATALOG_URLS",
+            "\"" + listOf(
+                "https://raw.githubusercontent.com/tomassoderstrom-cmd/offline-voice-translator/main/catalog.json",
+                "https://cdn.jsdelivr.net/gh/tomassoderstrom-cmd/offline-voice-translator@main/catalog.json",
+            ).joinToString(",") + "\"",
         )
     }
 
@@ -58,6 +64,34 @@ val sherpaAar: File = file("libs/sherpa-onnx-1.13.8.aar").also { aar ->
         throw GradleException("sherpa-onnx AAR checksum mismatch: $actual")
     }
     tmp.renameTo(aar)
+}
+
+// A copy of the repository's catalog.json goes into the APK as an asset, so a fresh install can
+// show the language list and start downloads even when no catalog address can be reached.
+abstract class BundleCatalogTask : DefaultTask() {
+    @get:InputFile
+    abstract val catalog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        out.mkdirs()
+        catalog.get().asFile.copyTo(File(out, "catalog.json"))
+    }
+}
+
+val bundleCatalog = tasks.register<BundleCatalogTask>("bundleCatalog") {
+    catalog.set(rootProject.layout.projectDirectory.file("catalog.json"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleCatalog, BundleCatalogTask::outputDir)
+    }
 }
 
 dependencies {

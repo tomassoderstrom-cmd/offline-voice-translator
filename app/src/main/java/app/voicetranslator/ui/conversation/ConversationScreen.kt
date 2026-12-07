@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -54,6 +57,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.voicetranslator.BuildConfig
 import app.voicetranslator.TranslatorApp
+import app.voicetranslator.packs.CatalogState
+import app.voicetranslator.packs.SetupDownload
+import app.voicetranslator.packs.setupDownload
+import app.voicetranslator.ui.languages.failureText
+import app.voicetranslator.ui.languages.megabytes
 import app.voicetranslator.pipeline.ConversationState
 import app.voicetranslator.pipeline.Notice
 import app.voicetranslator.pipeline.PackUnavailableException
@@ -187,7 +195,7 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
 
     val notReady = missing
     if (notReady != null && !running) {
-        SetupCard(notReady, onOpenLanguages)
+        SetupCard(listOf(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR)), onOpenLanguages, onInstalled = { checks++ })
         return
     }
 
@@ -233,27 +241,84 @@ private fun memoryIsLow(context: Context): Boolean {
     return info.lowMemory || info.availMem < MEMORY_NEEDED_BYTES
 }
 
-/** Shown instead of the conversation until every language it needs is installed. */
+/**
+ * Shown instead of the conversation until every language it needs is installed: one button
+ * downloads everything missing, with combined progress. [onInstalled] runs when all is in place.
+ */
 @Composable
-private fun SetupCard(missing: PackUnavailableException, onOpenLanguages: () -> Unit) {
-    val name = ownerName(missing.lang)
+private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onInstalled: () -> Unit) {
+    val packManager = (LocalContext.current.applicationContext as TranslatorApp).packManager
+    val scope = rememberCoroutineScope()
+    val catalog by packManager.catalog.collectAsStateWithLifecycle()
+    val packs by packManager.packs.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(Unit) { packManager.refreshCatalog() }
+
+    val download = packs?.takeIf { catalog is CatalogState.Loaded }?.let { setupDownload(it, langs) }
+    LaunchedEffect(download == SetupDownload.Done) { if (download == SetupDownload.Done) onInstalled() }
+
+    // Android 13+ asks before showing the download notification. The download works either way.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    fun installAll(langs: List<String>) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        langs.forEach(packManager::install)
+    }
+
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Almost ready", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            when (missing.reason) {
-                PackUnavailableException.Reason.PACK_NOT_INSTALLED ->
-                    "To translate a conversation, install English and Español first. $name is missing. " +
-                        "Each language is a one-time download of a few hundred MB. After that, everything works offline."
-                PackUnavailableException.Reason.PACK_OUTDATED ->
-                    "$name needs an update before you can start. It is a one-time download; after that, everything works offline."
-            },
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onOpenLanguages) { Text("Open Languages") }
+        when {
+            catalog == CatalogState.Unavailable || download == SetupDownload.Unavailable -> {
+                Text(
+                    "Can't reach the download server. Connect to the internet and try again.",
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = { scope.launch { packManager.refreshCatalog() } }) { Text("Try again") }
+            }
+            download == null -> CircularProgressIndicator()
+            download is SetupDownload.Ready -> {
+                val names = download.names.joinToString(" and ")
+                Text(
+                    if (download.update) {
+                        "$names needs an update before you can start. It is a one-time download; after that, everything works offline."
+                    } else {
+                        "To translate a conversation, this phone needs $names. It is a one-time download; " +
+                            "after that, everything works offline. Wi-Fi is recommended."
+                    },
+                    textAlign = TextAlign.Center,
+                )
+                Button(onClick = { installAll(download.langs) }) {
+                    Text("${if (download.update) "Update" else "Download"} $names (${megabytes(download.bytes)})")
+                }
+            }
+            download is SetupDownload.InProgress -> {
+                Text(
+                    if (download.waitingForNetwork) "Waiting for internet…"
+                    else "Downloading ${megabytes(download.done)} of ${megabytes(download.total)}",
+                    textAlign = TextAlign.Center,
+                )
+                LinearProgressIndicator(
+                    progress = { if (download.total > 0) download.done.toFloat() / download.total else 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "You can leave the app. The download carries on in the background.",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            download is SetupDownload.Failed -> {
+                Text(failureText(download.kind, download.neededBytes), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                Button(onClick = { installAll(download.langs) }) { Text("Try again") }
+            }
+            // Installed, but the conversation still cannot start (checked again on return).
+            else -> Text("Something is still missing. Open Languages to check.", textAlign = TextAlign.Center)
+        }
+        TextButton(onClick = onOpenLanguages) { Text("Open Languages") }
     }
 }
 

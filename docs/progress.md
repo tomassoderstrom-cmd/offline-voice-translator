@@ -1,5 +1,28 @@
 # Progress
 
+## After M6: one-button download with fallbacks (2026-12-07)
+
+**What was done**
+- **One button:** while a language is missing or outdated, the Conversation tab shows
+  "Download English and Español (N MB)" (or "Update …"). One press queues every pack the
+  conversation needs. The card then shows one combined progress bar, "Waiting for internet…",
+  or the error with Try again, and switches to the conversation by itself when all is installed.
+  The logic is `setupDownload()` in `packs/SetupDownload.kt`, unit-tested without Android.
+- **Backup sources per file:** `catalog.json` files can list `mirrors`. A source that is down,
+  cut off halfway (the partial file continues from the next source) or serves the wrong bytes
+  moves on to the next one. None exist yet; a GitHub Releases mirror comes later.
+- **Backup sources for the language list:** GitHub raw, then jsDelivr, then the saved copy,
+  then a copy built into the APK (Gradle task `bundleCatalog`). The newest copy wins, judged by
+  the sum of pack versions (the file's own `version` is the format and never changes).
+- 109 unit tests pass.
+
+**Not yet tested on the phone:** the download button itself (needs a pack deleted first).
+
+**How to test**
+1. Languages > delete Español. Go back to Conversation: "Almost ready" with a Download button.
+2. Press it: progress shows; leave the app and come back; it finishes and the Speak buttons appear.
+3. Turn on flight mode before pressing it: "Waiting for internet…"; turn it off and it continues.
+
 ## M6: Polish (done, 2026-12-07)
 
 **Newcomer test (done-when met):** Tomas ran it with the app: "It works fine." One finding,

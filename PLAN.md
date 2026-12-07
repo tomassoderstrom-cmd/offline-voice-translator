@@ -66,6 +66,10 @@ Packs are listed in a catalog file (`catalog.json`) hosted in the repo (GitHub r
 
 Each component is a list of individual files, not an archive, so every file has its own checksum and no unpacking library is needed (decided in M0, see `docs/models.md`).
 
+A file may also carry `"mirrors": ["https://...", ...]`: backup copies of the same file, tried in order when the main `url` is down, cuts off or serves the wrong bytes. Every copy must match the same sha256. (Added after M6; a GitHub Releases mirror is planned.)
+
+The app looks for the catalog at the GitHub raw URL, then jsDelivr (the same repository file through another network), then the copy saved on the phone, then a copy built into the APK at build time. When copies differ, the one with the highest pack versions wins.
+
 Install steps: download each file with progress shown into a temp folder, check its sha256, then move the folder into place as one step and write `installed.json`. Delete means removing the language folder and updating `installed.json`. English can't be deleted.
 
 Measured in M0 (with both voices): English 198 MB, Spanish 306 MB. See `docs/models.md`.

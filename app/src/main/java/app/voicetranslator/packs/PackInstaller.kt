@@ -30,6 +30,7 @@ class PackInstaller(
     private val installed: InstalledPacks,
     private val downloader: Downloader,
     private val freeBytes: () -> Long = { packsDir.apply { mkdirs() }.usableSpace },
+    private val log: (String) -> Unit = {},
 ) {
     private val stagingRoot = File(packsDir, ".staging")
     private val trashRoot = File(packsDir, ".trash")
@@ -93,13 +94,9 @@ class PackInstaller(
             if (!(target.exists() && target.length() == f.bytes)) {
                 target.delete()
                 val part = File(dir, f.name + ".part")
-                download(f, part, isStopped) { delta ->
+                downloadVerified(f, part, isStopped) { delta ->
                     reported += delta
                     onProgress(reported, total)
-                }
-                if (sha256(part) != f.sha256) {
-                    part.delete()
-                    throw ChecksumMismatchException(f.name)
                 }
                 if (!part.renameTo(target)) throw IOException("could not rename ${part.name}")
             }
@@ -190,7 +187,32 @@ class PackInstaller(
         }
     }
 
-    private fun download(f: PackFile, part: File, isStopped: () -> Boolean, onBytes: (Long) -> Unit) {
+    /**
+     * Downloads [f] into [part] and checks its sha256, trying each of its sources in turn
+     * (the main link, then the mirrors). A source that is down or cut off moves on to the next,
+     * which continues the partial file. A source that serves the wrong bytes has its file thrown
+     * away. If no source works, the last error is thrown; the worker retries the pack later.
+     */
+    private fun downloadVerified(f: PackFile, part: File, isStopped: () -> Boolean, onBytes: (Long) -> Unit) {
+        var lastError: IOException? = null
+        for ((i, source) in f.sources.withIndex()) {
+            if (i > 0) log("${f.name}: trying backup source $i of ${f.sources.size - 1} after: ${lastError?.message}")
+            try {
+                download(f, source, part, isStopped, onBytes)
+                if (sha256(part) == f.sha256) return
+                lastError = ChecksumMismatchException(f.name)
+                onBytes(-part.length())
+                part.delete()
+            } catch (e: InstallStoppedException) {
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IOException("${f.name} has no download source")
+    }
+
+    private fun download(f: PackFile, url: String, part: File, isStopped: () -> Boolean, onBytes: (Long) -> Unit) {
         var offset = part.length()
         if (offset >= f.bytes) {
             // Already full length but not yet checked (or too long): start over to be safe.
@@ -198,7 +220,7 @@ class PackInstaller(
             part.delete()
             offset = 0
         }
-        downloader.open(f.url, offset).use { dl ->
+        downloader.open(url, offset).use { dl ->
             if (dl.startsAt != offset) {
                 // The server did not resume, so the file starts over from byte 0.
                 onBytes(-offset)

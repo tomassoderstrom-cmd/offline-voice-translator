@@ -26,9 +26,12 @@ class PackInstallerTest {
     /** When set, a download of this url fails after this many bytes. */
     private var failUrl: String? = null
     private var failAfter = 0
+    /** Urls whose server is down: opening them fails at once. */
+    private val down = mutableSetOf<String>()
 
     private val downloader = Downloader { url, offset ->
         requests += url to offset
+        if (url in down) throw IOException("HTTP 503 for $url")
         val data = served.getValue(url)
         val start = if (supportsResume) offset else 0
         var stream: InputStream = ByteArrayInputStream(data, start.toInt(), data.size - start.toInt())
@@ -52,7 +55,7 @@ class PackInstallerTest {
         installed = InstalledPacks(packsDir)
     }
 
-    private fun installer(free: Long = Long.MAX_VALUE) = PackInstaller(packsDir, installed, downloader) { free }
+    private fun installer(free: Long = Long.MAX_VALUE) = PackInstaller(packsDir, installed, downloader, freeBytes = { free })
 
     private fun file(name: String, data: ByteArray, sha: String = sha256(data)): PackFile {
         val url = "https://test/$name"
@@ -81,6 +84,78 @@ class PackInstallerTest {
         assertEquals(listOf(InstalledPacks.Entry("es", 1)), installed.read())
         assertEquals((modelBytes.size + tokenBytes.size).toLong(), progress.last())
         assertFalse(File(packsDir, ".staging/es-v1").exists())
+    }
+
+    /** [file] with backup copies at https://mirrorN/<name>, serving [mirrorData] (default: the same bytes). */
+    private fun mirrored(name: String, data: ByteArray, mirrors: Int = 1, mirrorData: ByteArray = data): PackFile {
+        val urls = (1..mirrors).map { "https://mirror$it/$name" }
+        urls.forEach { served[it] = mirrorData }
+        return file(name, data).copy(mirrors = urls)
+    }
+
+    @Test
+    fun aFileComesFromItsMirrorWhenTheMainLinkIsDown() {
+        val model = mirrored("encoder.onnx", modelBytes)
+        down += model.url
+        installer().install(spanish(model = model))
+
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+        assertEquals(listOf(InstalledPacks.Entry("es", 1)), installed.read())
+    }
+
+    @Test
+    fun mirrorsAreTriedInOrder() {
+        val model = mirrored("encoder.onnx", modelBytes, mirrors = 2)
+        down += model.url
+        down += model.mirrors[0]
+        installer().install(spanish(model = model))
+
+        assertEquals(
+            listOf(model.url, model.mirrors[0], model.mirrors[1]),
+            requests.map { it.first }.filter { it.endsWith("encoder.onnx") },
+        )
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+    }
+
+    @Test
+    fun aMirrorIsUsedWhenTheMainLinkServesTheWrongFile() {
+        val wrong = ByteArray(modelBytes.size) { 7 }
+        val model = mirrored("encoder.onnx", modelBytes)
+        served[model.url] = wrong
+        installer().install(spanish(model = model))
+
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+    }
+
+    @Test
+    fun aDownloadCutOffHalfwayResumesFromTheMirror() {
+        val model = mirrored("encoder.onnx", modelBytes)
+        failUrl = model.url
+        failAfter = 100_000
+        installer().install(spanish(model = model))
+
+        // The mirror was asked only for the rest of the file.
+        val fromMirror = requests.single { it.first == model.mirrors[0] }
+        assertTrue("resumed at ${fromMirror.second}", fromMirror.second >= 100_000)
+        assertArrayEquals(modelBytes, File(packsDir, "es/asr/encoder.onnx").readBytes())
+    }
+
+    @Test
+    fun whenEverySourceIsDownTheInstallFailsAndCanBeRetried() {
+        val model = mirrored("encoder.onnx", modelBytes)
+        down += model.url
+        down += model.mirrors[0]
+        try {
+            installer().install(spanish(model = model))
+            fail("expected the download to fail")
+        } catch (e: IOException) {
+            // expected
+        }
+        assertTrue(installed.read().isEmpty())
+
+        down.clear()
+        installer().install(spanish(model = model))
+        assertEquals(listOf(InstalledPacks.Entry("es", 1)), installed.read())
     }
 
     @Test

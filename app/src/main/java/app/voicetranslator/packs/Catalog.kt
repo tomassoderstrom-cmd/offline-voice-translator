@@ -12,6 +12,12 @@ data class Catalog(
 ) {
     fun pack(lang: String): PackEntry? = packs.firstOrNull { it.lang == lang }
 
+    /**
+     * How up to date this catalog is. [version] is the file format and does not change, but
+     * pack versions only go up and packs are only added, so a newer catalog has a larger sum.
+     */
+    val freshness: Int get() = packs.sumOf { it.version }
+
     companion object {
         // ignoreUnknownKeys: an older app must still read a newer catalog that has extra fields.
         private val json = Json { ignoreUnknownKeys = true }
@@ -31,7 +37,7 @@ data class Catalog(
                     require(f.name.matches(safeName) && f.name != "." && f.name != "..") { "bad file name: ${f.name}" }
                     require(f.sha256.matches(sha256)) { "bad sha256 for ${f.name}" }
                     require(f.bytes > 0) { "bad size for ${f.name}" }
-                    require(f.url.startsWith("https://")) { "file ${f.name} must use https" }
+                    require(f.sources.all { it.startsWith("https://") }) { "file ${f.name} must use https" }
                 }
             }
             for (v in pack.voices) {
@@ -44,6 +50,9 @@ data class Catalog(
         }
     }
 }
+
+/** The most up-to-date of [candidates] (see [Catalog.freshness]); on a tie, the first one. */
+fun newestCatalog(vararg candidates: Catalog?): Catalog? = candidates.filterNotNull().maxByOrNull { it.freshness }
 
 enum class Gender(val id: String) { FEMALE("female"), MALE("male") }
 
@@ -102,6 +111,14 @@ data class PackFile(
     val bytes: Long,
     /** A zip archive to unpack into its component folder after the checksum passes. */
     val unzip: Boolean = false,
-)
+    /**
+     * Backup copies of the same file, tried in order when [url] fails or serves something else.
+     * The sha256 check applies to every copy, so a mirror cannot deliver a different file.
+     */
+    val mirrors: List<String> = emptyList(),
+) {
+    /** Where to download from: the main link first, then the mirrors. */
+    val sources: List<String> get() = listOf(url) + mirrors
+}
 
 const val HUB_LANGUAGE = "en"

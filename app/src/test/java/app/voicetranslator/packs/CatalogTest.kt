@@ -81,6 +81,36 @@ class CatalogTest {
     }
 
     @Test
+    fun readsBackupSourcesAndListsTheMainLinkFirst() {
+        val text = catalog().replace(
+            """"url": "https://x/t",""",
+            """"url": "https://x/t", "mirrors": ["https://m1/t", "https://m2/t"],""",
+        )
+        val tokens = Catalog.parse(text).pack("en")!!.components.getValue("asr")[1]
+        assertEquals(listOf("https://x/t", "https://m1/t", "https://m2/t"), tokens.sources)
+        // A file without mirrors has just its main link.
+        assertEquals(listOf("https://x/y"), Catalog.parse(catalog()).pack("en")!!.components.getValue("asr")[0].sources)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsPlainHttpMirror() {
+        Catalog.parse(catalog().replace(""""url": "https://x/t",""", """"url": "https://x/t", "mirrors": ["http://m1/t"],"""))
+    }
+
+    @Test
+    fun theNewestCatalogWinsAndTheFirstOneOnATie() {
+        val v2 = Catalog.parse(catalog())
+        val v3 = Catalog.parse(catalog().replace(""""name": "Español", "version": 2""", """"name": "Español", "version": 3"""))
+        val v2copy = Catalog.parse(catalog())
+        // e.g. a CDN copy a day behind loses to the newer copy saved on the phone.
+        assertTrue(newestCatalog(v2, v3) === v3)
+        assertTrue(newestCatalog(v3, v2) === v3)
+        assertTrue(newestCatalog(v2, v2copy) === v2)
+        assertTrue(newestCatalog(null, v2) === v2)
+        assertEquals(null, newestCatalog(null, null))
+    }
+
+    @Test
     fun repositoryCatalogFileIsValid() {
         // The real catalog.json at the repository root, which the app downloads.
         val file = generateSequence(File("").absoluteFile) { it.parentFile }

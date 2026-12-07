@@ -147,8 +147,10 @@ private fun subtitle(pack: PackState): String = when (val s = pack.status) {
     else -> if (pack.isRemovable) megabytes(pack.bytes) else "${megabytes(pack.bytes)} · always needed"
 }
 
-private fun failureText(s: Status.Failed): String = when (s.kind) {
-    PackDownloadWorker.ERROR_STORAGE -> "Not enough storage. Free up ${megabytes(s.neededBytes)} and try again."
+private fun failureText(s: Status.Failed): String = failureText(s.kind, s.neededBytes)
+
+internal fun failureText(kind: String, neededBytes: Long): String = when (kind) {
+    PackDownloadWorker.ERROR_STORAGE -> "Not enough storage. Free up ${megabytes(neededBytes)} and try again."
     PackDownloadWorker.ERROR_CHECKSUM -> "The download was damaged. Try again."
     PackDownloadWorker.ERROR_CATALOG -> "The language list is out of date. Try again."
     else -> "Download failed. Check your internet connection and try again."

@@ -57,14 +57,14 @@ sealed interface CatalogState {
 }
 
 /** Front door for everything about language packs: catalog, installs and deletes. */
-class PackManager(context: Context) {
+class PackManager(private val context: Context) {
     val packsDir = File(context.filesDir, "packs")
     private val catalogFile = File(context.filesDir, "catalog.json")
     private val workManager = WorkManager.getInstance(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val installedPacks = InstalledPacks(packsDir)
-    val installer = PackInstaller(packsDir, installedPacks, HttpDownloader())
+    val installer = PackInstaller(packsDir, installedPacks, HttpDownloader(), log = { Log.i(PackDownloadWorker.TAG, it) })
 
     private val _catalog = MutableStateFlow<CatalogState>(CatalogState.Loading)
     val catalog: StateFlow<CatalogState> = _catalog
@@ -108,23 +108,24 @@ class PackManager(context: Context) {
         return PackState.Status.NotInstalled
     }
 
-    /** Downloads the latest catalog; falls back to the saved copy when offline. */
+    private val catalogLoader = CatalogLoader(
+        urls = BuildConfig.CATALOG_URLS.split(","),
+        fetch = ::fetch,
+        readSaved = { runCatching { catalogFile.readText() }.getOrNull() },
+        readBundled = { runCatching { context.assets.open("catalog.json").bufferedReader().use { it.readText() } }.getOrNull() },
+        save = ::saveCatalog,
+        log = { Log.w(PackDownloadWorker.TAG, it) },
+    )
+
+    /** Loads the latest catalog, from a backup address or a copy on the phone if need be. */
     suspend fun refreshCatalog() = withContext(Dispatchers.IO) {
         if (_catalog.value !is CatalogState.Loaded) _catalog.value = CatalogState.Loading
-        _catalog.value = try {
-            val text = fetch(BuildConfig.CATALOG_URL)
-            val parsed = Catalog.parse(text)
-            saveCatalog(text)
-            CatalogState.Loaded(parsed, offline = false)
-        } catch (e: Exception) {
-            Log.w(PackDownloadWorker.TAG, "catalog download failed: ${e.message}")
-            cachedCatalog()?.let { CatalogState.Loaded(it, offline = true) } ?: CatalogState.Unavailable
-        }
+        _catalog.value = catalogLoader.load()?.let { CatalogState.Loaded(it.catalog, it.offline) }
+            ?: CatalogState.Unavailable
     }
 
-    /** The catalog saved on disk by the last successful [refreshCatalog]. */
-    fun cachedCatalog(): Catalog? =
-        runCatching { Catalog.parse(catalogFile.readText()) }.getOrNull()
+    /** The newest catalog on the phone (saved or built in), without using the network. */
+    fun cachedCatalog(): Catalog? = catalogLoader.cached()
 
     fun install(lang: String) {
         val request = OneTimeWorkRequestBuilder<PackDownloadWorker>()
