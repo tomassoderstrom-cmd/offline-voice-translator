@@ -1,6 +1,14 @@
 # Progress
 
-## M7: Automatic language detection (in progress)
+## M7: Automatic language detection (done, 2026-12-07)
+
+**Two-person test (done-when met):** Tomas ran it: "It works!" From the part of the test the
+phone's log still held (1.2 s pause setting):
+- 3 sentences were heard in the other language than expected and moved to the speaker's half,
+  then translated the right way (the same person speaking twice in a row).
+- 2 Swedish sentences (9.2 s and 3.3 s) were dropped with the note, not translated.
+- One language check: median 0.21 s, at most 0.44 s.
+- End of speech to translation: 1.57-1.94 s at the 1.2 s pause (about 0.7 s less at 0.5 s).
 
 ### Built (2026-12-07)
 
@@ -29,8 +37,6 @@
 - One check: 0.22-0.36 s. Loading the detector: 1.0 s (with the other models, before listening).
 - End of speech to translation: 0.88 / 1.11 / 1.33 / 1.43 s, median about 1.2 s (target 1.5 s).
   Before skipping settled end checks it was 0.3-0.45 s more per sentence.
-
-**Still to do:** the done-when test with two people (below).
 
 **How to test (done when)**
 1. Settings: *Detect language automatically* on. Conversation: tap Speak.

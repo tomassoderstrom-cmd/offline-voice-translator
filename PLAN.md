@@ -115,7 +115,7 @@ Each milestone ends with something to test on a real phone. Don't start the next
 - Clear error states: no pack installed, out of storage, low RAM.
 - **Done when:** someone who has never seen the app can use it without help.
 
-### M7 — Automatic language detection (next)
+### M7 — Automatic language detection (done 2026-12-07)
 Why: the app assumes the other person speaks next. When the same person carries on, or someone nearby speaks another language, the wrong recognizer hears it and writes sound-alike nonsense ("ghost text"), which then gets translated. Decided 2026-12-07 instead of running both recognizers in parallel: that doubles the CPU load, and these recognizers give no reliable confidence score to choose between results.
 
 - **Model:** Whisper tiny (multilingual, MIT license) through sherpa-onnx's `SpokenLanguageIdentification`, which is already in our pinned AAR 1.13.8, so no new library. It goes in the English pack as a new `lid` component (English pack version goes up), 103 MB.
