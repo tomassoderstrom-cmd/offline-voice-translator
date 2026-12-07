@@ -69,7 +69,8 @@ data class ConversationState(
  * side then forces that side's language for its next sentence.
  */
 class ConversationPipeline(
-    private val languages: Map<Side, String>,
+    /** The starting pair; the other person's language can be changed with [setLanguage]. */
+    languages: Map<Side, String>,
     private val input: SpeechInput,
     private val translator: TextTranslator,
     private val output: SpeechOutput,
@@ -98,7 +99,22 @@ class ConversationPipeline(
     @Volatile private var currentMic: Channel<FloatArray>? = null
     @Volatile private var unmuteAtNanos = 0L
 
-    fun lang(side: Side) = languages.getValue(side)
+    private val _languages = MutableStateFlow(languages)
+    val languages: StateFlow<Map<Side, String>> = _languages
+
+    fun lang(side: Side) = _languages.value.getValue(side)
+
+    /**
+     * Changes [side]'s language. A running conversation stops and the history is cleared, since
+     * its turns were in the old language. The new models load at the next start, and the old
+     * language's are freed then (see [preloadAll]).
+     */
+    fun setLanguage(side: Side, lang: String) {
+        if (lang(side) == lang) return
+        stop()
+        _languages.update { it + (side to lang) }
+        _state.update { it.copy(turns = emptyList(), notice = null) }
+    }
 
     /**
      * Starts listening to [side], or switches to them if a conversation is running. [audio]
@@ -123,9 +139,11 @@ class ConversationPipeline(
 
     val isRunning: Boolean get() = job?.isActive == true
 
-    /** True once all models have been loaded; they stay loaded after a conversation stops. */
-    @Volatile var modelsLoaded = false
-        private set
+    /** The pair whose models are loaded; they stay loaded after a conversation stops. */
+    @Volatile private var loadedFor: Map<Side, String>? = null
+
+    /** True once all models for the current languages have been loaded. */
+    val modelsLoaded: Boolean get() = loadedFor == _languages.value
 
     /** Turns the mic off and stops any speech. The history stays. */
     fun stop() {
@@ -169,14 +187,17 @@ class ConversationPipeline(
     /** Loading takes seconds the first time (M2-M4 measurements), so do it all before listening. */
     private suspend fun preloadAll() {
         val t = clock()
-        val near = lang(Side.NEAR)
-        val far = lang(Side.FAR)
+        val pair = _languages.value
+        val near = pair.getValue(Side.NEAR)
+        val far = pair.getValue(Side.FAR)
+        // Free a previous language first, so two languages' models are never in memory with a third.
+        setOf(near, far).let { input.keepOnly(it); translator.keepOnly(it); output.keepOnly(it) }
         for (l in listOf(near, far)) input.preload(l)
         if (autoDetect()) input.preloadDetection()
         translator.preload(near, far)
         translator.preload(far, near)
         for (l in listOf(near, far)) output.preload(l, gender())
-        modelsLoaded = true
+        loadedFor = pair
         log("conversation loaded $near+$far in ${(clock() - t) / 1_000_000}ms")
     }
 

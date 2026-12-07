@@ -1,5 +1,34 @@
 # Progress
 
+## M8: Add language, German and French (built 2026-12-07, phone test pending)
+
+**What was done**
+- **Catalog:** German (271 MB) and French (222 MB) packs: Kroko recognition, Mozilla
+  translation both ways, a female and a male voice (sources and licenses in `docs/models.md`).
+  `tools/make_catalog.py` now copies a pack whose version did not change from the current
+  `catalog.json`, so a rebuild never moves the pinned links of installed packs.
+- **The other person's language is a setting** (Spanish by default). On the Conversation
+  screen, the button in the middle bar ("Español ▾") opens a chooser: installed languages, then
+  *Add a language* with each pack's download size. Picking one not yet installed starts its
+  download, and the setup card shows the progress. The setup card also has *Choose another
+  language*. Changing language stops the conversation and clears its history.
+- **Memory:** when a conversation starts, the models of languages no longer in use are freed
+  first (`keepOnly`), so switching from Spanish to German does not keep both loaded.
+- **Languages screen** lists what is on the phone or downloading, plus an *Add language*
+  button that lists the rest with sizes.
+- German and French screen texts for the other person's half. Language names come from
+  Java's locale data ("Deutsch", "en alemán"), so new languages need no name table.
+
+**Not yet:** Swedish and Turkish (no live recognizer; see `docs/models.md`). Language
+detection allows Spanish near-misses (Portuguese, Galician…); German and French have no such
+list yet. Measure short German sentences on the phone, and add Dutch if it is mistaken for it.
+
+**How to test**
+1. `./gradlew installDebug`, open the app. In the middle bar, tap "Español ▾".
+2. Under *Add a language*, tap Deutsch. The setup card shows the download (271 MB).
+3. When it is done, tap Speak and talk English, then let someone answer in German.
+4. Languages screen: Deutsch is listed; *Add language* offers Français.
+
 ## After M7: Translate button (2026-12-07)
 
 **What was done:** while someone talks, their Speak button reads *Translate* (*Traducir*).

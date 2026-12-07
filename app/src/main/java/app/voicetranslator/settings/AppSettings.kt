@@ -93,7 +93,19 @@ class AppSettings(context: Context) {
         _autoDetect.value = on
     }
 
+    private val _otherLanguage = MutableStateFlow(prefs.getString(KEY_OTHER_LANGUAGE, null) ?: DEFAULT_OTHER_LANGUAGE)
+
+    /** The language of the person across the table. The owner's side is always English. */
+    val otherLanguage: StateFlow<String> = _otherLanguage
+
+    fun setOtherLanguage(lang: String) {
+        prefs.edit().putString(KEY_OTHER_LANGUAGE, lang).apply()
+        _otherLanguage.value = lang
+    }
+
     companion object {
+        private const val KEY_OTHER_LANGUAGE = "other_language"
+        const val DEFAULT_OTHER_LANGUAGE = "es"
         private const val KEY_AUTO_DETECT = "auto_detect"
         private const val KEY_PAUSE = "pause_seconds"
         /** Short (the M5 default), Medium, Long. */

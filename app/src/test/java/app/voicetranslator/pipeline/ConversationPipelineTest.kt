@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +70,9 @@ class ConversationPipelineTest {
         }
 
         override suspend fun preloadDetection() { detectionPreloaded = true }
+
+        val kept = mutableListOf<Set<String>>()
+        override suspend fun keepOnly(langs: Set<String>) { kept += langs }
     }
 
     private class FakeTranslator(private val millis: Long = 50) : TextTranslator {
@@ -486,5 +490,44 @@ class ConversationPipelineTest {
         rig.say(101, -1)
         finishTurn()
         assertEquals(listOf("en", "es"), rig.input.detects.last())
+    }
+
+    @Test
+    fun `choosing another language for the other person stops, clears the history and frees the old one`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        advanceTimeBy(3000); runCurrent()
+        assertEquals(1, rig.state.turns.size)
+        assertTrue(rig.pipeline.modelsLoaded)
+        assertEquals(setOf("en", "es"), rig.input.kept.last())
+
+        rig.pipeline.setLanguage(Side.FAR, "de")
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertTrue("old turns were in another language", rig.state.turns.isEmpty())
+        assertEquals("de", rig.pipeline.lang(Side.FAR))
+        assertEquals(mapOf(Side.NEAR to "en", Side.FAR to "de"), rig.pipeline.languages.value)
+        assertFalse("German is not loaded yet", rig.pipeline.modelsLoaded)
+
+        rig.pipeline.tap(Side.FAR)
+        runCurrent()
+        assertEquals("de", rig.input.listens.last())
+        assertEquals("Spanish models are let go", setOf("en", "de"), rig.input.kept.last())
+        assertTrue(rig.pipeline.modelsLoaded)
+    }
+
+    @Test
+    fun `choosing the language already in use changes nothing`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        advanceTimeBy(3000); runCurrent()
+        rig.pipeline.setLanguage(Side.FAR, "es")
+        runCurrent()
+        assertEquals(1, rig.state.turns.size)
+        assertEquals(Phase.LISTENING, rig.state.phase)
     }
 }

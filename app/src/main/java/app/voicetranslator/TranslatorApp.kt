@@ -5,6 +5,7 @@ import android.app.Application
 import app.voicetranslator.pipeline.ConversationPipeline
 import app.voicetranslator.pipeline.Side
 import kotlinx.coroutines.MainScope
+import app.voicetranslator.packs.HUB_LANGUAGE
 import app.voicetranslator.packs.PackManager
 import app.voicetranslator.audio.MicRecorder
 import app.voicetranslator.pipeline.BergamotEngine
@@ -41,7 +42,7 @@ class TranslatorApp : Application() {
     @get:SuppressLint("MissingPermission") // the screen asks for the mic before starting
     val conversation: ConversationPipeline by lazy {
         ConversationPipeline(
-            languages = mapOf(Side.NEAR to "en", Side.FAR to "es"),
+            languages = mapOf(Side.NEAR to HUB_LANGUAGE, Side.FAR to settings.otherLanguage.value),
             input = listener,
             translator = translator,
             output = speaker,
@@ -53,6 +54,12 @@ class TranslatorApp : Application() {
             silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
             scope = MainScope(),
         )
+    }
+
+    /** Saves the other person's language and switches the conversation to it. */
+    fun chooseOtherLanguage(lang: String) {
+        settings.setOtherLanguage(lang)
+        conversation.setLanguage(Side.FAR, lang)
     }
 
     override fun onCreate() {

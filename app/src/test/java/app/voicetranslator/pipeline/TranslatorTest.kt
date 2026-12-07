@@ -156,4 +156,17 @@ class TranslatorTest {
         t.unloadAll()
         assertTrue(created.all { it.closed })
     }
+
+    @Test
+    fun keepOnlyFreesTheModelsOfOtherLanguages() = runTest {
+        installFake("en"); installFake("es"); installFake("de")
+        val t = translator(StandardTestDispatcher(testScheduler))
+        t.translate("hola", "es", "en")
+        t.translate("hallo", "de", "en")
+        t.keepOnly(setOf("en", "de"))
+        assertTrue("Spanish freed", created[0].closed)
+        assertTrue("German kept", !created[1].closed)
+        t.translate("hallo", "de", "en")
+        assertEquals("German was not reloaded", 2, created.size)
+    }
 }

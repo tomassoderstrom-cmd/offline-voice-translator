@@ -290,6 +290,14 @@ class Listener(
         Unit
     }
 
+    override suspend fun keepOnly(langs: Set<String>) = mutex.withLock {
+        withContext(dispatcher) {
+            val gone = engines.keys.filter { it !in langs }
+            gone.forEach { engines.remove(it)?.engine?.close() }
+            if (gone.isNotEmpty()) log("asr freed $gone")
+        }
+    }
+
     /** Loads [lang]'s model now, so the first words are not delayed by it. */
     override suspend fun preload(lang: String) = mutex.withLock {
         withContext(dispatcher) { engineFor(AsrFiles.resolve(packsDir, installed, lang)) }

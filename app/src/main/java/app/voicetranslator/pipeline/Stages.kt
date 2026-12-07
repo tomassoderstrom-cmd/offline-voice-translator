@@ -22,6 +22,9 @@ interface SpeechInput {
 
     /** Loads what automatic language detection needs, if it is installed. */
     suspend fun preloadDetection() {}
+
+    /** Frees the models of every language not in [langs], e.g. after the other person's language changed. */
+    suspend fun keepOnly(langs: Set<String>) {}
 }
 
 /** Text to text. */
@@ -29,6 +32,9 @@ interface TextTranslator {
     suspend fun translate(text: String, from: String, to: String): String
 
     suspend fun preload(from: String, to: String)
+
+    /** Frees the models of every language not in [langs], e.g. after the other person's language changed. */
+    suspend fun keepOnly(langs: Set<String>) {}
 }
 
 /** Text to speech, played on the phone's speaker. */
@@ -37,4 +43,7 @@ interface SpeechOutput {
     suspend fun speak(text: String, lang: String, gender: Gender, speed: Float = 1f, onFirstAudio: () -> Unit = {})
 
     suspend fun preload(lang: String, gender: Gender)
+
+    /** Frees the models of every language not in [langs], e.g. after the other person's language changed. */
+    suspend fun keepOnly(langs: Set<String>) {}
 }

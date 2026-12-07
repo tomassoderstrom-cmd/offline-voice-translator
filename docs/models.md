@@ -161,6 +161,23 @@ The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a down
 | English | recognition + 2 voices | 198 |
 | Spanish | recognition + 2 translation models + 1 two-speaker voice | 306 |
 | Shared (in the English pack) | espeak-ng data, Silero VAD | 9.7 |
+| German (M8) | recognition + 2 translation models + 2 voices | 271 |
+| French (M8) | recognition + 2 translation models + 1 two-speaker voice | 222 |
+
+The English pack is 311 MB since M7 added language identification (103 MB).
+
+### German and French (M8, 2026-12-07)
+
+Built by `tools/make_catalog.py`, which also records every file's URL, size and sha256 in
+`catalog.json` (the tables above are not repeated for them).
+- Recognition: Kroko streaming Zipformer, `csukuangfj/sherpa-onnx-streaming-zipformer-{de,fr}-kroko-2025-08-06`.
+- Translation: Mozilla de→en 2.0, en→de 2.1, fr→en 2.0, en→fr 2.0.
+- Voices: `de_DE-kerstin-low` (female), `de_DE-thorsten-medium` (male), and
+  `fr_FR-upmc-medium` (one file: Jessica is speaker 0, Pierre speaker 1).
+
+Why no Swedish or Turkish: Mozilla has translation models and Piper has voices for both, but
+there is no streaming (live) recognition model for them in sherpa-onnx. They need a
+recognizer that works after each sentence (VAD plus Whisper or similar), which is a later spike.
 
 Spanish is above the 150-250 MB estimate in PLAN.md. Smaller int8 voices (about 21 MB instead
 of 63-77 MB) exist only as `.tar.bz2` archives. Using them needs an unpacking library or
@@ -179,9 +196,17 @@ re-hosting the files ourselves.
 | Kroko recognition models | CC-BY-SA (community models) | From the [Kroko model card](https://huggingface.co/Banafo/Kroko-ASR). No version number given, and the card's license field reads "other / test". |
 | Voice `en_US-ljspeech-medium` | Public domain dataset, trained from scratch | |
 | Voice `en_US-norman-medium` | Public domain dataset (LibriVox), trained from scratch | |
+| Voice `de_DE-thorsten-medium` | CC0 dataset | Fine-tuned from the Flemish `rdh` voice (CC0). |
+| Voice `de_DE-kerstin-low` | CC0 dataset | Low quality (16 kHz); the only clean-licensed German female voice. Fine-tuned from `ryan` (low). |
+| Voice `fr_FR-upmc-medium` | CC BY-SA 4.0 dataset (attribution required) | Fine-tuned from `hifi_tts_92`. |
 | Voice `es_ES-sharvard-medium` | CC BY 3.0 dataset (attribution required) | This package was fine-tuned from the English `lessac` voice, whose [dataset license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) is research-only. Accepted for now (2026-12-07): every ready-made Spanish voice has this lineage. |
 
 ### Voices not chosen
+
+- `de_DE-ramona`, `de_DE-eva_k`: M-AILABS dataset, whose license is only "see URL".
+- `fr_FR-tom-medium`: AGPL-3.0.
+- `fr_FR-siwis-medium` (CC BY 4.0, female) and `fr_FR-gilles-low` (CC0, male) would also do;
+  `upmc` was chosen because one file gives both voices.
 
 - `en_US-lessac`: restrictive dataset license (above).
 - `en_US-ryan`, `en_US-hfc_*`: CC BY-NC-SA 4.0 (non-commercial).

@@ -59,6 +59,15 @@ class Translator(
         withContext(dispatcher) { TranslationFiles.route(packsDir, installed, from, to).forEach { engineFor(it) } }
     }
 
+    override suspend fun keepOnly(langs: Set<String>) = mutex.withLock {
+        withContext(dispatcher) {
+            // A slot is "<pack language>/<component>", e.g. "es/mt_to_en".
+            val gone = engines.keys.filter { it.substringBefore('/') !in langs }
+            gone.forEach { engines.remove(it)?.engine?.close() }
+            if (gone.isNotEmpty()) log("mt freed $gone")
+        }
+    }
+
     /** Frees every loaded model, e.g. after a pack is deleted. */
     suspend fun unloadAll() = mutex.withLock {
         withContext(dispatcher) {

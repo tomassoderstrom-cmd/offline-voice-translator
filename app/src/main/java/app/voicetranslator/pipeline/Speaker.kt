@@ -111,6 +111,14 @@ class Speaker(
         Unit
     }
 
+    override suspend fun keepOnly(langs: Set<String>) = mutex.withLock {
+        withContext(ttsThread) {
+            val gone = engines.keys.filter { it !in langs }
+            gone.forEach { engines.remove(it)?.engine?.close() }
+            if (gone.isNotEmpty()) Log.i(TAG, "tts freed $gone")
+        }
+    }
+
     /** The voice for the language, loading it unless the same model is already loaded. */
     private fun engineFor(files: VoiceFiles): TtsEngine {
         engines[files.lang]?.let { if (it.key == files.key) return it.engine }

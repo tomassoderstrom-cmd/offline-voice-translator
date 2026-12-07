@@ -207,6 +207,222 @@
           "speaker": 0
         }
       ]
+    },
+    {
+      "lang": "de",
+      "name": "Deutsch",
+      "version": 1,
+      "components": {
+        "asr": [
+          {
+            "name": "encoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06/resolve/887db3d083240198c2d2b99fb66cfcfe6948ced8/encoder.onnx",
+            "sha256": "6e83993d6967ec7a3498b055b7e85ace85b5d64d1b1e8773cb29a43a11f5edb5",
+            "bytes": 70091557
+          },
+          {
+            "name": "decoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06/resolve/887db3d083240198c2d2b99fb66cfcfe6948ced8/decoder.onnx",
+            "sha256": "94a29592b403c53fa2231b478637da1ab4abcef7f5e46e432098416a4a3ed562",
+            "bytes": 617489
+          },
+          {
+            "name": "joiner.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06/resolve/887db3d083240198c2d2b99fb66cfcfe6948ced8/joiner.onnx",
+            "sha256": "28356bff070aea51ab1d725a3278e81d19f9300f860d3248a7014292264df15a",
+            "bytes": 336817
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-de-kroko-2025-08-06/resolve/887db3d083240198c2d2b99fb66cfcfe6948ced8/tokens.txt",
+            "sha256": "86e8370994ff2c01149ba8c4f8709aa93cdc18914b27a717e291e96faf39a6eb",
+            "bytes": 5606
+          }
+        ],
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.deen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d0e4efcb-6145-43db-a69e-568904cc2925.bin",
+            "sha256": "113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010",
+            "bytes": 4945796
+          },
+          {
+            "name": "model.deen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f44b1b1b-9df6-4ece-971e-0e5ce96fae54.bin",
+            "sha256": "3e6f7c2c2425d10824797270b382bee718ff34af2cab9308841c82ca46dc6f20",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.deen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8ad4d93e-21e6-4862-81d5-c1c3a7d0767b.spm",
+            "sha256": "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c",
+            "bytes": 810073
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.ende.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/bc072b1a-7749-43f7-9fe0-34a6dff10c4a.bin",
+            "sha256": "7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393",
+            "bytes": 4347672
+          },
+          {
+            "name": "model.ende.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/23db71e7-b6d9-45eb-a47d-0290d7d8ef63.bin",
+            "sha256": "8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.ende.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/261225ea-5a52-455b-981c-7d09c6e6da3c.spm",
+            "sha256": "69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c",
+            "bytes": 810073
+          }
+        ],
+        "voice_kerstin": [
+          {
+            "name": "de_DE-kerstin-low.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-de_DE-kerstin-low/resolve/7bc6590b34162daac7af36a49817c5ac9799eced/de_DE-kerstin-low.onnx",
+            "sha256": "c68bd25ba1cf1a0e92844a72615a5739b94eb176220dd4b229e05a2187c65789",
+            "bytes": 63104653
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-de_DE-kerstin-low/resolve/7bc6590b34162daac7af36a49817c5ac9799eced/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ],
+        "voice_thorsten": [
+          {
+            "name": "de_DE-thorsten-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/de_DE-thorsten-medium.onnx",
+            "sha256": "1c305abe13dda2f50a9783da3e7645396833cdf2d09f24fa9a823c91293d65a6",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-de_DE-thorsten-medium/resolve/da8bed7888b27d17e1aa8fbd53e6703ab939583a/tokens.txt",
+            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+            "bytes": 907
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_kerstin",
+          "model": "de_DE-kerstin-low.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_thorsten",
+          "model": "de_DE-thorsten-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "fr",
+      "name": "Français",
+      "version": 1,
+      "components": {
+        "asr": [
+          {
+            "name": "encoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/resolve/08b84b7b7cf519be9817e9c16919d96a7a8bad91/encoder.onnx",
+            "sha256": "e02facae1daf6f1f13da67ea3ace7c722516d0868d1768d78c0580bc22cc0c5b",
+            "bytes": 70092599
+          },
+          {
+            "name": "decoder.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/resolve/08b84b7b7cf519be9817e9c16919d96a7a8bad91/decoder.onnx",
+            "sha256": "6aed547570e3ab5afc05429a017cedd3a056c16df3baa5703f02461cefa25bac",
+            "bytes": 617488
+          },
+          {
+            "name": "joiner.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/resolve/08b84b7b7cf519be9817e9c16919d96a7a8bad91/joiner.onnx",
+            "sha256": "a51eec759bcdcaae2614686fa2a8b57417b2d420dd55a5a5558b388d35a9b2b6",
+            "bytes": 336817
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/resolve/08b84b7b7cf519be9817e9c16919d96a7a8bad91/tokens.txt",
+            "sha256": "fedfb9c844bfb2bf14171f8184863e3d617b815a8667bdd9fc9a3149fde73298",
+            "bytes": 5415
+          }
+        ],
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.fren.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c4d99496-81bf-480f-b0bb-3aebacdcbe8e.bin",
+            "sha256": "87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440",
+            "bytes": 4824120
+          },
+          {
+            "name": "model.fren.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8ef78b1c-df6c-49fc-8cae-cf8c0c2a6630.bin",
+            "sha256": "15f997bc0d13808b0b0fbd0786e684a3c8a52adcd8071844b76123fdacbf2b90",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.fren.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/11ecb9da-60dd-4b39-aa12-27883099294b.spm",
+            "sha256": "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a",
+            "bytes": 814404
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enfr.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/293d1823-ff05-48c9-837b-cff8fd33f197.bin",
+            "sha256": "2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059",
+            "bytes": 4372936
+          },
+          {
+            "name": "model.enfr.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e0d7f3ee-163a-4b0a-8e44-8b208b39477d.bin",
+            "sha256": "6322e296d4fecfe395a8d5723da4ec37ecbe6d7613bb1dfcf4b28e2a47498b68",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enfr.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c7c1bcf3-71f6-425a-a6ed-403bd9a0a759.spm",
+            "sha256": "783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a",
+            "bytes": 814404
+          }
+        ],
+        "voice_upmc": [
+          {
+            "name": "fr_FR-upmc-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fr_FR-upmc-medium/resolve/282bacef30b429ca30676bdd0eec155ea8d1b402/fr_FR-upmc-medium.onnx",
+            "sha256": "a2c792f2be60d403f5d2e379b97eff26a32299435e75f9d65c8f59421957fff0",
+            "bytes": 76733742
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fr_FR-upmc-medium/resolve/282bacef30b429ca30676bdd0eec155ea8d1b402/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_upmc",
+          "model": "fr_FR-upmc-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_upmc",
+          "model": "fr_FR-upmc-medium.onnx",
+          "speaker": 1
+        }
+      ]
     }
   ]
 }

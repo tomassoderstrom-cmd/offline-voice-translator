@@ -1,9 +1,5 @@
 package app.voicetranslator.ui.languages
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +35,7 @@ import app.voicetranslator.packs.CatalogState
 import app.voicetranslator.packs.PackDownloadWorker
 import app.voicetranslator.packs.PackState
 import app.voicetranslator.packs.PackState.Status
+import app.voicetranslator.packs.managedPacks
 
 @Composable
 fun LanguagesScreen() {
@@ -47,15 +44,8 @@ fun LanguagesScreen() {
     val catalog by vm.catalog.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf<PackState?>(null) }
-
-    // Android 13+ asks before showing the download notification. The download works either way.
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    fun install(lang: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        vm.install(lang)
-    }
+    var adding by remember { mutableStateOf(false) }
+    val install = rememberInstall()
 
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Text("Languages", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 16.dp))
@@ -75,14 +65,23 @@ fun LanguagesScreen() {
                     )
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(items, key = { it.lang }) { pack ->
+                    // Only what is on the phone or on its way; the rest is under Add language.
+                    items(managedPacks(items), key = { it.lang }) { pack ->
                         PackCard(pack, onInstall = { install(pack.lang) }, onCancel = { vm.cancel(pack.lang) }, onDelete = { confirmDelete = pack })
+                    }
+                    item {
+                        Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text("Add language")
+                        }
                     }
                 }
             }
         }
     }
 
+    if (adding) {
+        AddLanguageDialog(onPick = { install(it); adding = false }, onClose = { adding = false })
+    }
     confirmDelete?.let { pack ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },

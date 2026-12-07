@@ -130,7 +130,10 @@ Why: the app assumes the other person speaks next. When the same person carries 
 - **Done when:** two people talk in any order for 20 turns, including the same person twice in a row, and every turn of 2 s or more lands on the right side. Swedish sentences are mostly (not always) kept out. The median from end of speech to translation stays at most 1.5 s (Short pause setting).
 
 ### M8 (optional) — More languages and release
-- Add packs for Swedish, French and German.
+- Add packs for Swedish, French and German. French and German are in the catalog, with an
+  Add language list and a chooser for the other person's language (English stays the owner's
+  side). Swedish (and Turkish) have no streaming recognizer yet; they need a spike with a
+  recognizer that works after each sentence.
 - Release APK on GitHub Releases (also a mirror for pack files, see Language pack format).
 
 ## 4. Risks

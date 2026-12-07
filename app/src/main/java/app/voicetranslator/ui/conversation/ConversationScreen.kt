@@ -60,7 +60,10 @@ import app.voicetranslator.TranslatorApp
 import app.voicetranslator.packs.CatalogState
 import app.voicetranslator.packs.SetupDownload
 import app.voicetranslator.packs.setupDownload
+import app.voicetranslator.packs.languageName
+import app.voicetranslator.ui.languages.OtherLanguageDialog
 import app.voicetranslator.ui.languages.failureText
+import app.voicetranslator.ui.languages.rememberInstall
 import app.voicetranslator.ui.languages.megabytes
 import app.voicetranslator.pipeline.ConversationState
 import app.voicetranslator.pipeline.Notice
@@ -85,8 +88,6 @@ private class SideText(
     val idle: String,
     /** First-use instructions; the argument is the other person's language, named in this one. */
     val howTo: (String) -> String,
-    /** Language names in this language. */
-    val names: Map<String, String>,
 )
 
 private val sideTexts = mapOf(
@@ -100,7 +101,6 @@ private val sideTexts = mapOf(
                 "2. Pause, or tap Translate, and the phone says it in $other.\n" +
                 "3. The other person answers. No need to tap: the phone listens to them next."
         },
-        names = mapOf("en" to "English", "es" to "Spanish"),
     ),
     "es" to SideText(
         speak = "Hablar", translate = "Traducir", listening = "Escuchando… habla en español",
@@ -111,16 +111,31 @@ private val sideTexts = mapOf(
                 "2. Haz una pausa, o toca Traducir, y el teléfono lo dirá en $other.\n" +
                 "3. La otra persona responde. No hace falta tocar: el teléfono la escucha a continuación."
         },
-        names = mapOf("en" to "inglés", "es" to "español"),
+    ),
+    "de" to SideText(
+        speak = "Sprechen", translate = "Übersetzen", listening = "Ich höre zu… sprechen Sie Deutsch",
+        othersTurn = "Die andere Person spricht", translating = "Wird übersetzt…", speaking = "Die Übersetzung wird abgespielt",
+        loading = "Wird vorbereitet…", idle = "Tippen Sie auf Sprechen, um zu beginnen",
+        howTo = { other ->
+            "1. Tippen Sie auf Sprechen und sprechen Sie.\n" +
+                "2. Machen Sie eine Pause oder tippen Sie auf Übersetzen, und das Telefon sagt es auf $other.\n" +
+                "3. Die andere Person antwortet. Sie müssen nicht tippen: Das Telefon hört ihr als Nächstes zu."
+        },
+    ),
+    "fr" to SideText(
+        speak = "Parler", translate = "Traduire", listening = "J'écoute… parlez français",
+        othersTurn = "L'autre personne parle", translating = "Traduction…", speaking = "Lecture de la traduction",
+        loading = "Préparation…", idle = "Touchez Parler pour commencer",
+        howTo = { other ->
+            "1. Touchez Parler et parlez.\n" +
+                "2. Faites une pause, ou touchez Traduire, et le téléphone le dira en $other.\n" +
+                "3. L'autre personne répond. Inutile de toucher : le téléphone l'écoute ensuite."
+        },
     ),
 )
 
-/** Language names as the phone's owner (the English side) reads them. */
-private fun ownerName(lang: String) = when (lang) {
-    "en" -> "English"
-    "es" -> "Español"
-    else -> lang
-}
+/** Language names as the phone's owner reads them: each in its own language, as in the catalog. */
+private fun ownerName(lang: String) = languageName(lang)
 
 /** About 1 GB is in use with every model loaded (measured in M6); warn below this much free memory. */
 private const val MEMORY_NEEDED_BYTES = 1_000_000_000L
@@ -143,17 +158,22 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     var pendingSide by remember { mutableStateOf<Side?>(null) }
     var lowMemorySide by remember { mutableStateOf<Side?>(null) }
     var showHistory by remember { mutableStateOf(false) }
+    var choosingLanguage by remember { mutableStateOf(false) }
+    val languages by pipeline.languages.collectAsStateWithLifecycle()
+    val near = languages.getValue(Side.NEAR)
+    val far = languages.getValue(Side.FAR)
+    val install = rememberInstall()
 
     // Are all packs installed? Checked again whenever the screen comes back (e.g. from Languages).
     var missing by remember { mutableStateOf<PackUnavailableException?>(null) }
     var checks by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks++ }
     val autoDetect by app.settings.autoDetect.collectAsStateWithLifecycle()
-    LaunchedEffect(checks, gender, autoDetect, state.notice) {
+    LaunchedEffect(checks, gender, autoDetect, state.notice, languages) {
         missing = withContext(Dispatchers.IO) {
             findMissingPack(
                 app.packManager.packsDir, app.packManager.installedPacks,
-                listOf(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR)), gender, detection = autoDetect,
+                listOf(near, far), gender, detection = autoDetect,
             )
         }
     }
@@ -196,18 +216,32 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
         else -> start(side)
     }
 
+    if (choosingLanguage) {
+        OtherLanguageDialog(
+            current = far,
+            onChoose = { lang, download ->
+                if (download) install(lang)
+                app.chooseOtherLanguage(lang)
+                choosingLanguage = false
+            },
+            onClose = { choosingLanguage = false },
+        )
+    }
+
     val notReady = missing
     if (notReady != null && !running) {
-        SetupCard(listOf(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR)), onOpenLanguages, onInstalled = { checks++ })
+        SetupCard(listOf(near, far), onOpenLanguages, onChooseLanguage = { choosingLanguage = true }, onInstalled = { checks++ })
         return
     }
 
     Column(Modifier.fillMaxSize()) {
         // rotate(180f) turns drawing and touch together, so the top half works upside down.
-        SideHalf(Side.FAR, pipeline.lang(Side.FAR), pipeline.lang(Side.NEAR), state, onSpeak = { onSpeak(Side.FAR) }, Modifier.weight(1f).rotate(180f))
+        SideHalf(Side.FAR, far, near, state, onSpeak = { onSpeak(Side.FAR) }, Modifier.weight(1f).rotate(180f))
         MiddleBar(
             state = state,
             permissionDenied = permissionDenied,
+            languages = languages,
+            onChooseLanguage = { choosingLanguage = true },
             onStop = pipeline::stop,
             onHistory = { showHistory = true },
             onOpenLanguages = onOpenLanguages,
@@ -216,7 +250,7 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
             },
             onDemo = { scope.launch { runDemoConversation(app) } },
         )
-        SideHalf(Side.NEAR, pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR), state, onSpeak = { onSpeak(Side.NEAR) }, Modifier.weight(1f))
+        SideHalf(Side.NEAR, near, far, state, onSpeak = { onSpeak(Side.NEAR) }, Modifier.weight(1f))
     }
 
     lowMemorySide?.let { side ->
@@ -249,7 +283,7 @@ private fun memoryIsLow(context: Context): Boolean {
  * downloads everything missing, with combined progress. [onInstalled] runs when all is in place.
  */
 @Composable
-private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onInstalled: () -> Unit) {
+private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onChooseLanguage: () -> Unit, onInstalled: () -> Unit) {
     val packManager = (LocalContext.current.applicationContext as TranslatorApp).packManager
     val scope = rememberCoroutineScope()
     val catalog by packManager.catalog.collectAsStateWithLifecycle()
@@ -321,6 +355,7 @@ private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onInstal
             // Installed, but the conversation still cannot start (checked again on return).
             else -> Text("Something is still missing. Open Languages to check.", textAlign = TextAlign.Center)
         }
+        TextButton(onClick = onChooseLanguage) { Text("Choose another language") }
         TextButton(onClick = onOpenLanguages) { Text("Open Languages") }
     }
 }
@@ -357,7 +392,7 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
         if (lines.isEmpty() && state.phase == Phase.OFF) {
             // First use: say how it works, in this person's language.
             Text(
-                text.howTo(text.names[otherLang] ?: otherLang),
+                text.howTo(languageName(otherLang, inLang = lang, capitalized = false)),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp),
             )
@@ -410,6 +445,8 @@ private fun LineText(line: Line) {
 private fun MiddleBar(
     state: ConversationState,
     permissionDenied: Boolean,
+    languages: Map<Side, String>,
+    onChooseLanguage: () -> Unit,
     onStop: () -> Unit,
     onHistory: () -> Unit,
     onOpenLanguages: () -> Unit,
@@ -422,8 +459,15 @@ private fun MiddleBar(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.phase != Phase.OFF) OutlinedButton(onClick = onStop) { Text("Stop") }
+            // Changing the language ends the conversation, so it is only offered while it is off.
+            if (state.phase == Phase.OFF) {
+                TextButton(onClick = onChooseLanguage) { Text("${ownerName(languages.getValue(Side.FAR))} ▾") }
+            }
             if (state.turns.isNotEmpty()) TextButton(onClick = onHistory) { Text("History") }
-            if (BuildConfig.DEBUG && state.phase == Phase.OFF) TextButton(onClick = onDemo) { Text("Demo") }
+            // The demo plays recorded English and Spanish sentences.
+            if (BuildConfig.DEBUG && state.phase == Phase.OFF && languages[Side.FAR] == "es") {
+                TextButton(onClick = onDemo) { Text("Demo") }
+            }
         }
         val notice = when (val n = state.notice) {
             null -> null
@@ -434,7 +478,10 @@ private fun MiddleBar(
             }
             is Notice.MicProblem -> "Could not use the microphone: ${n.detail}. Another app may be using it."
             Notice.LowMemory -> "The phone ran out of memory. Close other apps and tap Speak again."
-            Notice.NotUnderstood -> "That was not ${ownerName("en")} or ${ownerName("es")}, so it was not translated."
+            Notice.NotUnderstood -> {
+                val (a, b) = listOf(Side.NEAR, Side.FAR).map { ownerName(languages.getValue(it)) }
+                "That was not $a or $b, so it was not translated."
+            }
             is Notice.Failed -> "Something went wrong: ${n.detail}"
         }
         notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }

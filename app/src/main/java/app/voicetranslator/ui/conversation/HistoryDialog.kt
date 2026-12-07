@@ -1,5 +1,6 @@
 package app.voicetranslator.ui.conversation
 
+import app.voicetranslator.packs.languageName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,7 +70,7 @@ fun HistoryDialog(state: ConversationState, langOf: (Side) -> String, onClear: (
 @Composable
 private fun Labelled(lang: String, text: String, style: androidx.compose.ui.text.TextStyle) {
     Text(
-        if (lang == "en") "English" else if (lang == "es") "Español" else lang,
+        languageName(lang),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
     )

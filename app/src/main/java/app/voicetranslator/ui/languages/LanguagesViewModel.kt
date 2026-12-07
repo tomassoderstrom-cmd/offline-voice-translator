@@ -23,7 +23,6 @@ class LanguagesViewModel(private val packs: PackManager) : ViewModel() {
         viewModelScope.launch { packs.refreshCatalog() }
     }
 
-    fun install(lang: String) = packs.install(lang)
     fun cancel(lang: String) = packs.cancel(lang)
     fun delete(lang: String) {
         viewModelScope.launch { packs.delete(lang) }

@@ -102,9 +102,31 @@ catalog = {
                         "voice_sharvard": tts("es_ES-sharvard-medium")},
          "voices": [voice("female", "es_ES-sharvard-medium", speaker=1),
                     voice("male", "es_ES-sharvard-medium", speaker=0)]},
+        {"lang": "de", "name": "Deutsch", "version": 1,
+         "components": {"asr": asr("de"),
+                        "mt_to_en": mozilla(records, "de", "en", "2.0"),
+                        "mt_from_en": mozilla(records, "en", "de", "2.1"),
+                        "voice_kerstin": tts("de_DE-kerstin-low"),
+                        "voice_thorsten": tts("de_DE-thorsten-medium")},
+         "voices": [voice("female", "de_DE-kerstin-low"),
+                    voice("male", "de_DE-thorsten-medium")]},
+        {"lang": "fr", "name": "Français", "version": 1,
+         "components": {"asr": asr("fr"),
+                        "mt_to_en": mozilla(records, "fr", "en", "2.0"),
+                        "mt_from_en": mozilla(records, "en", "fr", "2.0"),
+                        # One model, two speakers: jessica is 0, pierre is 1 (its speaker_id_map).
+                        "voice_upmc": tts("fr_FR-upmc-medium")},
+         "voices": [voice("female", "fr_FR-upmc-medium", speaker=0),
+                    voice("male", "fr_FR-upmc-medium", speaker=1)]},
     ],
 }
 path = pathlib.Path(__file__).resolve().parent.parent / "catalog.json"
+# A pack whose version did not change is copied from the current file, so its pinned
+# links (and the phones that installed it) are not disturbed by a newer upstream commit.
+if path.exists():
+    old = {p["lang"]: p for p in json.loads(path.read_text(encoding="utf-8"))["packs"]}
+    catalog["packs"] = [old[p["lang"]] if old.get(p["lang"], {}).get("version") == p["version"] else p
+                        for p in catalog["packs"]]
 path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 for p in catalog["packs"]:
     total = sum(f["bytes"] for files in p["components"].values() for f in files)
