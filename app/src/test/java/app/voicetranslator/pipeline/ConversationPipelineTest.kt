@@ -305,6 +305,27 @@ class ConversationPipelineTest {
     }
 
     @Test
+    fun `reset stops and clears the conversation and its note`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(2000)
+        runCurrent()
+        rig.say(-9) // the mic times out, which leaves a note
+        runCurrent()
+        assertEquals(1, rig.state.turns.size)
+        assertEquals(Notice.MicTimedOut(10), rig.state.notice)
+
+        rig.pipeline.reset()
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertTrue(rig.state.turns.isEmpty())
+        assertNull(rig.state.notice)
+    }
+
+    @Test
     fun `stop turns the mic off and keeps the history`() = runTest {
         val rig = Rig(this)
         rig.pipeline.tap(Side.NEAR)

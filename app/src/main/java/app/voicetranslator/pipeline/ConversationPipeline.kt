@@ -118,6 +118,12 @@ class ConversationPipeline(
 
     fun clearHistory() = _state.update { it.copy(turns = emptyList()) }
 
+    /** Stops and forgets everything, so the next visit starts with a clear conversation. */
+    fun reset() {
+        stop()
+        _state.update { it.copy(turns = emptyList(), notice = null) }
+    }
+
     private suspend fun runConversation(first: Side, source: () -> Flow<FloatArray>) {
         try {
             _state.update { it.copy(phase = Phase.LOADING, listeningTo = first) }

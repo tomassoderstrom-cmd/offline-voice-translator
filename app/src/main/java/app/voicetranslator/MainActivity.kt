@@ -1,6 +1,7 @@
 package app.voicetranslator
 
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -38,6 +39,18 @@ class MainActivity : ComponentActivity() {
             val textScale by settings.textScale.collectAsStateWithLifecycle()
             TranslatorTheme(textScale) { AppScaffold() }
         }
+    }
+
+    /**
+     * Leaving the app (Home, Back, another app) ends the conversation and clears it, so opening
+     * the app always shows a clear conversation. The conversation lives in [TranslatorApp], which
+     * Android often keeps alive in the background, so it would otherwise still be there. Two
+     * cases keep it: the screen turning off (the phone may dim mid-conversation) and rotation.
+     */
+    override fun onStop() {
+        super.onStop()
+        val screenOn = getSystemService(PowerManager::class.java).isInteractive
+        if (!isChangingConfigurations && screenOn) (application as TranslatorApp).conversation.reset()
     }
 }
 

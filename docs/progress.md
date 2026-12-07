@@ -1,6 +1,9 @@
 # Progress
 
-## M6: Polish (built, waiting for the newcomer test, 2026-12-07)
+## M6: Polish (done, 2026-12-07)
+
+**Newcomer test (done-when met):** Tomas ran it with the app: "It works fine." One finding,
+fixed below: the last conversation was still on screen when the app was opened again.
 
 **What was done**
 - **Settings:** *Speaking speed* (Slower / Normal / Faster, Piper's speed 0.8 / 1 / 1.2; the
@@ -32,7 +35,13 @@
   fine, so it is the model, not our code. `dropRepeatedSentences` keeps one copy when the output
   repeats a sentence back to back and the input did not. Checked on the phone: "Thank you." →
   "Gracias.".
-- 83 unit tests pass (new: readiness, repeated sentences, speaking speed).
+- **A clear conversation on every visit** (Tomas, after the newcomer test): the conversation
+  lives in `TranslatorApp`, which Android often keeps alive in the background, so the last one
+  was still shown when the app was opened again. Leaving the app (Home, Back, another app) now
+  stops and clears it, including any note. The screen turning off and rotation keep it, so a
+  phone that dims mid-conversation loses nothing. Checked on the phone: kept after screen off/on,
+  clear after Home and reopening.
+- 84 unit tests pass (new: readiness, repeated sentences, speaking speed, reset).
 
 **Checked on the Xiaomi 11T:** the hints in both languages, portrait switching on and off, the
 History view, Largest text in the conversation, and a demo conversation (turns of 0.83–1.57 s;
