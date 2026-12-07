@@ -22,8 +22,19 @@ the mic stayed on through 7 sentences of talk in the room, then turned off by it
 text cannot be recovered: the app deliberately never logs or stores what it hears, and the
 screen was cleared when the app was reinstalled. The log has very short sentences (3-25
 characters) that are likely candidates. Streaming models often turn breathing or room noise
-into short words. A possible fix is to give the recognizer only the audio the VAD marks as
-speech, so silence cannot become text.
+into short words.
+
+**Fixed: only speech reaches the recognizer.** `Listener` now gives the speech model only the
+audio Silero VAD marks as speech. Silence and noise between sentences are never decoded, so they
+cannot become text. The VAD notices speech about 0.25 s after it starts, so the last 0.6 s of audio
+is kept and fed in first; the self-test sentences still come out complete (73 and 81 characters,
+exact text). With the real mic in a quiet room for 10 s, nothing appeared, the recognizer was
+not run at all, and the mic turned off on time. 63 unit tests pass (4 new: noise alone, noise
+between sentences, a word's soft start kept, older noise dropped).
+
+Limit: noise in the 0.6 s right before someone speaks is heard together with the first word,
+and noise the VAD itself takes for speech (e.g. a cough close to the mic) can still produce a
+word. If that shows up in practice, raise the VAD threshold (0.5) in `SileroPauseDetector`.
 
 ## M4: Streaming speech recognition (done, 2026-12-07)
 

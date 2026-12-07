@@ -40,6 +40,8 @@ class ListenerTest {
      *   n > 0   word "wn", shown at once
      *   -2      a word the model holds back until finish() (the real model emits words ~1.3 s late)
      *   -1      the pause detector reports a pause
+     *   -3      room noise: not speech to the VAD, but the model would turn it into "ghost"
+     *   -4      the soft start of a word, before the VAD notices speech; the model hears "pre"
      *   0       silence
      */
     private class FakeStream : AsrStream {
@@ -52,6 +54,8 @@ class ListenerTest {
             val code = samples[0].toInt()
             if (code > 0) words += "w$code"
             if (code == -2) heldBack += "late"
+            if (code == -3) words += "ghost"
+            if (code == -4) words += "pre"
         }
         override fun decode() = words.joinToString(" ")
         override fun finish(): String { finished = true; words += heldBack; heldBack.clear(); return decode() }
@@ -67,10 +71,12 @@ class ListenerTest {
 
     private class FakePauses : PauseDetector {
         var closed = false
+        // Like Silero: once speech starts it counts as speech until the pause is reported.
         override var hearingSpeech = false
         override fun accept(samples: FloatArray): Boolean {
             val code = samples[0].toInt()
-            hearingSpeech = code > 0 || code == -2
+            if (code > 0 || code == -2) hearingSpeech = true
+            if (code == -1) hearingSpeech = false
             return code == -1
         }
         override fun close() { closed = true }
@@ -234,12 +240,44 @@ class ListenerTest {
     }
 
     @Test
-    fun wordsBeingSpokenWhenTheTimeoutHitsAreKept() = runTest {
+    fun roomNoiseDoesNotKeepTheMicOn() = runTest {
         installFake("en")
-        // A held-back word, then silence without a pause being reported: the timeout must still finish it.
-        val codes = intArrayOf(1, -2) + silence(10)
-        val heard = listener(testScheduler).listen("en", audio(*codes), silenceTimeoutSeconds = 10).toList()
-        assertEquals(Heard.Final("w1 late"), heard.filterIsInstance<Heard.Final>().single())
-        assertEquals(Heard.SilenceTimeout(10), heard.last())
+        val heard = listener(testScheduler).listen("en", audio(*IntArray(100) { -3 }), silenceTimeoutSeconds = 10).toList()
+        assertEquals(listOf(Heard.SilenceTimeout(10)), heard)
+    }
+
+    // ---- Only speech reaches the recognizer ----
+
+    @Test
+    fun noiseWithoutSpeechNeverBecomesText() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(-3, -3, 0, -3, -1, -3)).toList()
+        assertTrue(heard.isEmpty())
+        assertTrue("nothing to log", logs.none { it.startsWith("asr final") })
+    }
+
+    @Test
+    fun noiseBetweenSentencesIsIgnored() = runTest {
+        installFake("en")
+        // Noise right before speech (within the 0.6 s kept) would be heard with the first word;
+        // here it stops 0.7 s before the next sentence, so none of it is.
+        val codes = intArrayOf(1, -1) + IntArray(10) { -3 } + IntArray(7) + intArrayOf(2, -1)
+        val heard = listener(testScheduler).listen("en", audio(*codes)).toList()
+        assertEquals(listOf(Heard.Final("w1"), Heard.Final("w2")), heard.filterIsInstance<Heard.Final>())
+    }
+
+    @Test
+    fun theStartOfAWordBeforeTheVadNoticesIsKept() = runTest {
+        installFake("en")
+        val heard = listener(testScheduler).listen("en", audio(0, -4, 1, -1)).toList()
+        assertEquals(Heard.Final("pre w1"), heard.filterIsInstance<Heard.Final>().single())
+    }
+
+    @Test
+    fun onlyTheLastMomentBeforeSpeechIsKept() = runTest {
+        installFake("en")
+        // Noise 1 s before speech is outside the 0.6 s kept, so it is not heard.
+        val heard = listener(testScheduler).listen("en", audio(-3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, -1)).toList()
+        assertEquals(Heard.Final("w1"), heard.filterIsInstance<Heard.Final>().single())
     }
 }

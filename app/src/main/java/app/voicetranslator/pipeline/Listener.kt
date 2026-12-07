@@ -63,12 +63,13 @@ class Listener(
             var stream = engine.newStream()
             try {
                 var text = ""
-                var audioNanos = 0L // audio in the current utterance
+                var audioNanos = 0L // audio given to the recognizer in the current utterance
                 var decodeNanos = 0L // time spent decoding it
 
                 // Ends the utterance: makes the model emit its last words, and if more audio can
                 // follow, starts a new stream for the next utterance.
                 suspend fun finishUtterance(reason: String, more: Boolean) {
+                    if (audioNanos == 0L) return // the recognizer heard nothing, so there is nothing to finish
                     val t = clock()
                     val final = stream.finish()
                     val finishNanos = clock() - t
@@ -93,20 +94,41 @@ class Listener(
                 var silentNanos = 0L // audio since the last speech
                 var timedOut = false
 
+                // The recognizer only hears audio the VAD marks as speech. Given silence or room
+                // noise, a streaming model tends to invent short words. The VAD notices speech a
+                // little after it starts, so the last PRE_ROLL of audio is kept and fed first.
+                val preRoll = ArrayDeque<FloatArray>()
+                var preRollSamples = 0
+
                 // takeWhile stops the audio (and so the mic) on the chunk after the timeout.
                 audio.takeWhile { !timedOut }.collect { chunk ->
                     val t = clock()
-                    stream.accept(chunk)
-                    val now = stream.decode()
                     val paused = pauses.accept(chunk)
-                    decodeNanos += clock() - t
+                    val speaking = pauses.hearingSpeech
                     val chunkNanos = chunk.size * 1_000_000_000L / SAMPLE_RATE
-                    audioNanos += chunkNanos
-                    silentNanos = if (pauses.hearingSpeech) 0 else silentNanos + chunkNanos
-                    if (now != text) {
-                        text = now
-                        emit(Heard.Partial(now))
+                    if (speaking) {
+                        while (preRoll.isNotEmpty()) {
+                            val earlier = preRoll.removeFirst()
+                            stream.accept(earlier)
+                            audioNanos += earlier.size * 1_000_000_000L / SAMPLE_RATE
+                        }
+                        preRollSamples = 0
+                        stream.accept(chunk)
+                        audioNanos += chunkNanos
+                        val now = stream.decode()
+                        if (now != text) {
+                            text = now
+                            emit(Heard.Partial(now))
+                        }
+                    } else {
+                        preRoll.addLast(chunk)
+                        preRollSamples += chunk.size
+                        while (preRollSamples - preRoll.first().size >= PRE_ROLL_SAMPLES) {
+                            preRollSamples -= preRoll.removeFirst().size
+                        }
                     }
+                    decodeNanos += clock() - t
+                    silentNanos = if (speaking) 0 else silentNanos + chunkNanos
                     if (paused) finishUtterance("pause", more = true)
                     if (timeoutNanos > 0 && silentNanos >= timeoutNanos) timedOut = true
                 }
@@ -141,5 +163,11 @@ class Listener(
 
     companion object {
         const val SAMPLE_RATE = SherpaAsrEngine.SAMPLE_RATE
+
+        /**
+         * Audio kept from before the VAD notices speech: its 0.25 s minimum speech length plus
+         * one 100 ms mic chunk plus margin, so the first sound of a word is not cut off.
+         */
+        const val PRE_ROLL_SAMPLES = SAMPLE_RATE * 6 / 10
     }
 }
