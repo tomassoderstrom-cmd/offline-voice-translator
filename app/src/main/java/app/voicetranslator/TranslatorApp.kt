@@ -25,7 +25,8 @@ class TranslatorApp : Application() {
             packManager.packsDir,
             packManager.installedPacks,
             createEngine = { SherpaAsrEngine(it) },
-            createPauseDetector = { SileroPauseDetector(it) },
+            // Read for each new turn, so a change in Settings applies from the next sentence.
+            createPauseDetector = { SileroPauseDetector(it, settings.pauseSeconds.value) },
         )
     }
     val mic: MicRecorder by lazy { MicRecorder() }
@@ -47,6 +48,7 @@ class TranslatorApp : Application() {
             audioSource = { mic.frames() },
             gender = { settings.voiceGender.value },
             speed = { settings.speechSpeed.value },
+            pauseSeconds = { settings.pauseSeconds.value },
             silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
             scope = MainScope(),
         )

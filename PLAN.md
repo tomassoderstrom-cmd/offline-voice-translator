@@ -115,10 +115,22 @@ Each milestone ends with something to test on a real phone. Don't start the next
 - Clear error states: no pack installed, out of storage, low RAM.
 - **Done when:** someone who has never seen the app can use it without help.
 
-### M7 (optional) — Auto mode and more languages
-- Parallel recognizers with automatic language detection.
+### M7 — Automatic language detection (next)
+Why: the app assumes the other person speaks next. When the same person carries on, or someone nearby speaks another language, the wrong recognizer hears it and writes sound-alike nonsense ("ghost text"), which then gets translated. Decided 2026-12-07 instead of running both recognizers in parallel: that doubles the CPU load, and these recognizers give no reliable confidence score to choose between results.
+
+- **Model:** Whisper tiny (multilingual, MIT license) through sherpa-onnx's `SpokenLanguageIdentification`, which is already in our pinned AAR 1.13.8, so no new library. It goes in the English pack as a new `lid` component (English pack version goes up). Size to be measured in the spike.
+- **Flow:** the VAD keeps the audio of each utterance. After about 1.5 s of speech (or at its end, if shorter), language ID runs on that audio.
+  - English or Spanish: the kept audio is fed to that language's recognizer, which then keeps streaming. The turn belongs to that language's side, whatever the turn order.
+  - Any other language: the utterance is dropped with a short note ("Not English or Spanish"), never translated.
+- **Turn order stops mattering:** the same person can speak twice in a row. Tapping a side still forces that language (manual override). A Settings switch, *Detect language automatically* (on by default), turns it off and brings back today's turn-taking.
+- **Latency:** live captions start once the language is known (~1.5 s in). Time from end of speech to translation is unchanged for sentences longer than the detection window. Short ones ("Sí", "OK") get detection at the end, which adds its run time.
+- **Risks:** short clips may be misjudged. If detection is unsure or the clip is very short, keep the expected side (today's behavior). The API returns only the top language, without scores. More memory (~100 MB budget).
+- **Spike first (CLAUDE.md rule 8):** a standalone test on the Xiaomi 11T with recorded English, Spanish and Swedish clips cut to 1, 1.5 and 2 s. Measure accuracy and run time (target under 300 ms).
+- **Done when:** two people talk in any order for 20 turns, including the same person twice in a row, and every turn lands on the right side with no ghost text from the other language. Swedish speech is not translated. The median from end of speech to translation is at most 1.5 s for sentences over 2 s (Short pause setting).
+
+### M8 (optional) — More languages and release
 - Add packs for Swedish, French and German.
-- Release APK on GitHub Releases.
+- Release APK on GitHub Releases (also a mirror for pack files, see Language pack format).
 
 ## 4. Risks
 

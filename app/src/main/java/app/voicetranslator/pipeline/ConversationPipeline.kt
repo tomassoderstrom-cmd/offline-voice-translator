@@ -69,6 +69,8 @@ class ConversationPipeline(
     private val audioSource: () -> Flow<FloatArray>,
     private val gender: () -> Gender,
     private val speed: () -> Float = { 1f },
+    /** How long a silence ends a sentence (Settings); only used here to log the timing. */
+    private val pauseSeconds: () -> Float = { SileroPauseDetector.PAUSE_SECONDS },
     private val silenceTimeoutSeconds: () -> Int,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::nanoTime,
@@ -289,7 +291,7 @@ class ConversationPipeline(
         if (tFirstAudio != 0L) {
             val mt = (tTranslated - tFinal) / 1_000_000
             val tts = (tFirstAudio - tTranslated) / 1_000_000
-            val pauseMs = (SileroPauseDetector.PAUSE_SECONDS * 1000).toLong()
+            val pauseMs = Math.round(pauseSeconds() * 1000.0)
             // From the end of speech: the VAD's pause, finishing the text, translating, first audio.
             val total = pauseMs + said.finishMillis + mt + tts
             log(

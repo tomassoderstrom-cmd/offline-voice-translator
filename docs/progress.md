@@ -1,5 +1,22 @@
 # Progress
 
+## After M6: pause length setting (2026-12-07)
+
+**Why:** a 0.5 s silence ended a sentence, so people were cut off when they stopped to think.
+Then the app listened for the other language, and the same person's next words came out as
+ghost text. The real fix is automatic language detection, planned as M7 in PLAN.md.
+
+**What was done**
+- Settings > *Pause before translating*: 0.5 s (as before) / 0.8 s / 1.2 s. It applies from
+  the next sentence. The PIPE timing log uses the chosen pause.
+- Demo on the phone at 1.2 s: 1.63–1.86 s from end of speech to translation (was ~1.0 s at 0.5 s).
+- Found while looking: one utterance is cut after 20 s of speech (VAD `maxSpeechDuration`), so a
+  listener sees a translation now and then during long monologues.
+
+**How to test**
+Settings > Pause before translating > 1.2 s. Talk with a short pause mid-sentence: it should
+wait. `adb logcat -s PIPE` shows `pause=1200ms` on each turn.
+
 ## After M6: one-button download with fallbacks (2026-12-07)
 
 **What was done**

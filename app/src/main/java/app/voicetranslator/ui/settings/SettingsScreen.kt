@@ -82,6 +82,16 @@ fun SettingsScreen() {
         }
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        val pause by settings.pauseSeconds.collectAsStateWithLifecycle()
+        Text("Pause before translating", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "How long a silence means you have finished. Longer lets you stop to think, " +
+                "but the translation comes later.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Choice(AppSettings.PAUSE_CHOICES, pause, settings::setPauseSeconds) { "%.1f s".format(it) }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
         Text("Speaking speed", style = MaterialTheme.typography.titleMedium)
         Text("How fast translations are spoken.", style = MaterialTheme.typography.bodySmall)
         Choice(AppSettings.SPEECH_SPEED_CHOICES, speed, settings::setSpeechSpeed) {

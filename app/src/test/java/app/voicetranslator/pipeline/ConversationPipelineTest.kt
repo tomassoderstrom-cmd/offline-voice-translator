@@ -85,6 +85,7 @@ class ConversationPipelineTest {
         val translator: FakeTranslator = FakeTranslator(),
         val output: FakeOutput = FakeOutput(),
         speed: Float = 1f,
+        pause: Float = 0.5f,
     ) {
         val mic = Channel<FloatArray>(Channel.UNLIMITED)
         val logs = mutableListOf<String>()
@@ -96,6 +97,7 @@ class ConversationPipelineTest {
             audioSource = { mic.receiveAsFlow() },
             gender = { Gender.FEMALE },
             speed = { speed },
+            pauseSeconds = { pause },
             silenceTimeoutSeconds = { 10 },
             scope = scope.backgroundScope,
             clock = { scope.testScheduler.currentTime * 1_000_000 },
@@ -194,6 +196,19 @@ class ConversationPipelineTest {
         val turn = rig.logs.single { it.startsWith("turn ") }
         // pause 500 + finish 100 + mt 50 + first audio 200
         assertTrue(turn, turn.startsWith("turn en->es chars=2 pause=500ms finish=100ms mt=50ms ttsStart=200ms endOfSpeechToAudio=850ms"))
+    }
+
+    @Test
+    fun `a longer pause setting counts in the logged time from end of speech`() = runTest {
+        val rig = Rig(this, pause = 1.2f)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        runCurrent()
+        advanceTimeBy(2000)
+        runCurrent()
+        val turn = rig.logs.single { it.startsWith("turn ") }
+        assertTrue(turn, turn.contains("pause=1200ms") && turn.contains("endOfSpeechToAudio=1550ms"))
     }
 
     @Test

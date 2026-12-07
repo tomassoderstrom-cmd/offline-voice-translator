@@ -64,7 +64,26 @@ class AppSettings(context: Context) {
         _speechSpeed.value = speed
     }
 
+    private val _pauseSeconds = MutableStateFlow(
+        prefs.getFloat(KEY_PAUSE, PAUSE_CHOICES[0]).takeIf { it in PAUSE_CHOICES } ?: PAUSE_CHOICES[0],
+    )
+
+    /**
+     * How long a silence means the speaker has finished. Longer lets people stop to think
+     * without being cut off, but every extra second is a second more before the translation.
+     */
+    val pauseSeconds: StateFlow<Float> = _pauseSeconds
+
+    fun setPauseSeconds(seconds: Float) {
+        require(seconds in PAUSE_CHOICES) { "unsupported pause $seconds" }
+        prefs.edit().putFloat(KEY_PAUSE, seconds).apply()
+        _pauseSeconds.value = seconds
+    }
+
     companion object {
+        private const val KEY_PAUSE = "pause_seconds"
+        /** Short (the M5 default), Medium, Long. */
+        val PAUSE_CHOICES = listOf(0.5f, 0.8f, 1.2f)
         private const val KEY_VOICE = "voice_gender"
         private const val KEY_MIC_TIMEOUT = "mic_timeout_seconds"
         private const val KEY_TEXT_SCALE = "text_scale"
