@@ -406,21 +406,21 @@ class ListenerTest {
     }
 
     @Test
-    fun aLanguageThatIsNeitherIsDroppedAndNotTranslated() = runTest {
+    fun aSentenceTheDetectorCannotPlaceStaysWithTheExpectedLanguage() = runTest {
+        // On real voices Whisper tiny often names a language that is neither (Greek, Chinese,
+        // Latin for Spanish and Swedish speech; phone test 2026-12-08), so nothing is thrown away.
         installFake("en"); installFake("es")
         val heard = listener(testScheduler).listen("en", audio(*words(201, 25), -1, 1, -1), detectAmong = both).toList()
-        assertTrue(heard.contains(Heard.NotUnderstood("sv")))
-        // Only the English sentence after it is final.
-        assertEquals(listOf(Heard.Final("w1")), heard.filterIsInstance<Heard.Final>())
-        assertTrue(logs.any { it.startsWith("lid dropped detected=sv") })
+        assertEquals(2, heard.filterIsInstance<Heard.Final>().size)
+        assertTrue(heard.none { it is Heard.Language })
+        assertTrue(logs.none { it.startsWith("lid dropped") })
     }
 
     @Test
     fun shortSpeechInAnotherLanguageIsNotDropped() = runTest {
         installFake("en"); installFake("es")
-        // 1.8 s: long enough to check, too short to throw away.
+        // 1.8 s: long enough to check.
         val heard = listener(testScheduler).listen("en", audio(*words(201, 18), -1), detectAmong = both).toList()
-        assertTrue(heard.none { it is Heard.NotUnderstood })
         assertEquals(1, heard.filterIsInstance<Heard.Final>().size)
     }
 

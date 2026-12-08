@@ -40,9 +40,6 @@ sealed interface Notice {
     data class MicProblem(val detail: String) : Notice
     data object LowMemory : Notice
     data class Failed(val detail: String) : Notice
-
-    /** A sentence in neither language was heard and not translated (M7). Gone after the next translation. */
-    data object NotUnderstood : Notice
 }
 
 data class ConversationState(
@@ -69,7 +66,7 @@ data class ConversationState(
  * side then forces that side's language for its next sentence.
  */
 class ConversationPipeline(
-    /** The starting pair; the other person's language can be changed with [setLanguage]. */
+    /** The starting pair; either side's language can be changed with [setLanguage]. */
     languages: Map<Side, String>,
     private val input: SpeechInput,
     private val translator: TextTranslator,
@@ -109,11 +106,22 @@ class ConversationPipeline(
      * its turns were in the old language. The new models load at the next start, and the old
      * language's are freed then (see [preloadAll]).
      */
-    fun setLanguage(side: Side, lang: String) {
-        if (lang(side) == lang) return
+    fun setLanguage(side: Side, lang: String) = setLanguages(_languages.value + (side to lang))
+
+    /**
+     * Changes both languages at once. A swap (the two people trade languages) keeps the history,
+     * each turn moved to the side that now speaks its language; any other change clears it.
+     */
+    fun setLanguages(pair: Map<Side, String>) {
+        val old = _languages.value
+        if (pair == old) return
+        require(pair.getValue(Side.NEAR) != pair.getValue(Side.FAR)) { "both sides speak ${pair[Side.NEAR]}" }
         stop()
-        _languages.update { it + (side to lang) }
-        _state.update { it.copy(turns = emptyList(), notice = null) }
+        val swapped = Side.entries.all { pair.getValue(it) == old.getValue(it.other) }
+        _languages.value = pair
+        _state.update { s ->
+            s.copy(turns = if (swapped) s.turns.map { it.copy(side = it.side.other) } else emptyList(), notice = null)
+        }
     }
 
     /**
@@ -299,12 +307,6 @@ class ConversationPipeline(
                             _state.update { it.copy(listeningTo = now, partial = "", partialTranslation = "") }
                         }
                     }
-                    is Heard.NotUnderstood -> {
-                        liveJob?.cancel()
-                        speaker = side
-                        _state.update { it.copy(listeningTo = side, partial = "", partialTranslation = "") }
-                        notice(Notice.NotUnderstood)
-                    }
                 }
             }
         }
@@ -341,7 +343,6 @@ class ConversationPipeline(
                 turns = it.turns + Turn(side, said.text, translation),
                 partial = "",
                 partialTranslation = "",
-                notice = it.notice.takeUnless { n -> n == Notice.NotUnderstood },
             )
         }
 

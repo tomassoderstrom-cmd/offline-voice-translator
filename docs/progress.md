@@ -1,5 +1,62 @@
 # Progress
 
+## M8: Any language pair (2026-12-08)
+
+**Tested on the phone (Xiaomi 11T)**
+- Chose Svenska under the owner's picker ("I speak"); the bottom half switched to Swedish, the
+  top stayed German. Demo conversation sv↔de (1.2 s pause setting), four turns, all translated
+  through English (`mt sv->de steps=2`):
+  - translating a finished sentence (both steps): 42-68 ms; the `mt=` stage 54-199 ms;
+  - end of speech to spoken translation: 1.74-2.71 s (the first turn includes
+    the voice's warm-up). Swedish alone with English was 2.0-2.2 s, so the extra step is lost in
+    the noise;
+  - English speech recognition was never loaded; memory with Swedish and German: 1.84 GB
+    (`dumpsys meminfo`), against 1.68 GB for English and Swedish.
+- The swap button traded the halves and kept the history, each sentence moved to the side that
+  speaks its language. The choice survives an app restart. The phone was left on English ↔ Deutsch.
+- Quality drops with two models in a row and with Parakeet's mistakes: "Han är två gator från och
+  med vänster" for "Er ist zwei Straßen von hier, auf der linken Seite", and "ein Auto" for
+  "en bilje[tt]".
+
+**What was done**
+- `AppSettings` stores the owner's language too (`my_language`, default English, so older
+  installs are unchanged). `TranslatorApp.chooseLanguage(side, lang)` and `swapLanguages()`;
+  picking the language the other side speaks swaps the two.
+- `ConversationPipeline.setLanguages(pair)`: a swap keeps the history (turns change side), any
+  other change clears it; both sides can't speak the same language.
+- The middle bar shows both languages (each opens a picker, "I speak" / "The other person
+  speaks") with ⇅ between them. The pickers list every installed language, English included.
+- The setup card downloads English as well when neither person speaks it, since it holds the
+  pause detector, the language detector and the voices' espeak data.
+- The low-memory warning asks for 1.7 GB when either language is per-sentence.
+- The debug demo has the question and answers in every language it knows (en, es, de, fr, sv)
+  and runs for any pair of them.
+- Tests: swap keeps the history; a pair without English listens in the right language, frees
+  English recognition and translates; the same language on both sides is refused; a pair
+  without English keeps its translation models loaded. 159 tests pass.
+
+**How to test**
+1. On the Conversation screen, tap the right-hand language (yours) and pick Svenska.
+2. Tap Demo (debug build): the phone asks in Swedish and answers in German.
+3. `adb logcat -s PIPE` shows `mt sv->de ... steps=2` and the `turn` lines with timings.
+4. Tap ⇅: the halves trade languages and the history follows.
+
+**Fix after Tomas's test: sentences were thrown away.** Spanish (and Swedish, German, English)
+sentences were written out, then removed with "That was not Español or English, so it was not
+translated". The phone's log showed 19 such sentences in about 13 minutes. Whisper tiny named
+languages that were not spoken at all: Greek, Chinese, Latin, Bengali, Tagalog, and once
+Swedish for Spanish. Almost every one was named wrong on every check, so no stricter rule could
+have saved them. The M7 rule "a sentence of 2 s or more in neither language is dropped" came from
+a spike on clean recordings; on real voices it does more harm than good, so it is gone. A
+sentence the detector can't place now stays in the language the app was listening for and is
+translated. Detection still moves a sentence to the other person when it names their language.
+The cost: speech in a third language (a TV, a passer-by) is translated as if it were one of the
+two. Test: `ListenerTest.aSentenceTheDetectorCannotPlaceStaysWithTheExpectedLanguage`.
+Not yet re-tested with real voices on the phone.
+
+**Not done yet:** the owner's own texts (Stop, History, notices, the setup card) are still in
+English whatever the owner speaks.
+
 ## M8: Swedish (2026-12-08)
 
 **Tested on the phone (Xiaomi 11T)**

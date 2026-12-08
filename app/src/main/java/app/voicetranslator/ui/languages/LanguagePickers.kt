@@ -87,21 +87,31 @@ fun AddLanguageDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
 }
 
 /**
- * Picks the other person's language: the installed ones, then the ones that can be downloaded.
+ * Picks one person's language: the installed ones, then the ones that can be downloaded.
+ * [otherSide] is what the other person speaks; picking it swaps the two languages.
  * [onChoose] gets the language and whether it still has to be downloaded.
  */
 @Composable
-fun OtherLanguageDialog(current: String, onChoose: (lang: String, download: Boolean) -> Unit, onClose: () -> Unit) {
+fun LanguageDialog(
+    title: String,
+    current: String,
+    otherSide: String,
+    onChoose: (lang: String, download: Boolean) -> Unit,
+    onClose: () -> Unit,
+) {
     val (catalog, packs) = catalogPacks()
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("The other person speaks") },
+        title = { Text(title) },
         text = {
             LazyColumn {
                 val installed = installedChoices(packs)
                 items(installed, key = { it.lang }) { pack ->
                     ListItem(
                         headlineContent = { Text(pack.name) },
+                        supportingContent = if (pack.lang == otherSide) {
+                            { Text("The other person's language. Choosing it swaps the two.") }
+                        } else null,
                         leadingContent = { RadioButton(selected = pack.lang == current, onClick = null) },
                         modifier = Modifier.clickable { onChoose(pack.lang, false) },
                     )

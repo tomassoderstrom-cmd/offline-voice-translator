@@ -38,7 +38,7 @@ Mic ─► VAD/endpointing ─► Streaming ASR (per language) ─► partial te
 
 ### Key design decisions
 
-1. **English is the hub.** It is always installed. Every other language pack contains xx→en and en→xx models. Non-English pairs (e.g. es↔sv) chain two models: slower, but they still work.
+1. **English is the hub.** It is always installed. Every other language pack contains xx→en and en→xx models. Non-English pairs (e.g. es↔sv) chain two models: slower, but they still work. *Any pair (decided 2026-12-08):* either person can speak any installed language, English included. The English pack stays installed even when neither speaks it: it also holds the pause detector, the language detector and the voices' espeak data. A pivot step costs about 0.05-0.15 s, measured on the phone.
 2. **Who is speaking (v1): split-screen, tap your side.** The screen is split in two. The top half is rotated 180° for the person across the table. Each half has a large mic button in that person's language. This removes language-detection errors and the latency they would add.
    *v2 option:* "auto mode" runs both streaming recognizers in parallel and keeps the one with higher confidence. Build it only after v1 works.
    *Turn-taking (decided 2026-12-07):* once a conversation starts, the mic stays on between sentences. After each translation it listens in the other person's language, since they usually answer. If the same person goes on, they tap their side to switch back. The mic turns off after the silence timeout in Settings (default 10 s). Chosen for latency: nobody has to tap between turns, and no words are lost while a mic starts.
@@ -123,7 +123,7 @@ Why: the app assumes the other person speaks next. When the same person carries 
   - If a check names the other conversation language, the kept audio is handed to that language's recognizer, which catches up and carries on. The sentence belongs to that language's side, whatever the turn order.
   - Close neighbours count as the nearest conversation language: Portuguese, Galician, Catalan and Italian count as Spanish. Short Spanish was often named Portuguese; Swedish never was.
   - Speech under 1.5 s ("Sí", "OK") is too short to judge and goes to the expected side, as today.
-  - If the final check on 2 s or more of speech names neither language (Swedish, a TV), the sentence is dropped with a short note ("Not English or Spanish") and not translated.
+  - ~~If the final check on 2 s or more of speech names neither language, the sentence is dropped.~~ Removed 2026-12-08: on real voices Whisper tiny named a wrong language (Greek, Chinese, Latin) for 19 real sentences in about 13 minutes. A sentence it can't place now stays in the language it was heard in.
 - **Turn order stops mattering:** the same person can speak twice in a row. Tapping a side still forces that language (manual override). A Settings switch, *Detect language automatically* (on by default), turns detection off and brings back the old turn-taking.
 - **Latency:** captions start at once. A late switch makes the other recognizer catch up on the kept audio. The final check runs after the pause, so it adds its run time (0.2-0.5 s) to each sentence; measure, and overlap it with the pause if needed.
 - **Spike (done):** Whisper tiny, 2 threads, 0.13-0.48 s per check on the Xiaomi 11T. Whisper base was no better and 2-3x slower. The English pack grows by 103 MB.
@@ -131,8 +131,8 @@ Why: the app assumes the other person speaks next. When the same person carries 
 
 ### M8 (optional) — More languages and release
 - Add packs for Swedish, French and German. French and German are in the catalog, with an
-  Add language list and a chooser for the other person's language (English stays the owner's
-  side). Swedish has no streaming recognizer, so it uses the Risks fallback: Parakeet, run once
+  Add language list and a chooser for each person's language (any pair, with a swap button;
+  added 2026-12-08). Swedish has no streaming recognizer, so it uses the Risks fallback: Parakeet, run once
   after each sentence (spike and choice in `docs/models.md`, added 2026-12-08). Turkish has no
   recognizer good enough yet.
 - Release APK on GitHub Releases (also a mirror for pack files, see Language pack format).

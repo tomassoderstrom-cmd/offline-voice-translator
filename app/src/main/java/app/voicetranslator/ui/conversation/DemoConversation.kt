@@ -12,27 +12,36 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 
-/** The other person's two answers, by language. */
-private val answers = mapOf(
-    "es" to listOf("Está a dos calles de aquí, a la izquierda.", "Cuesta unos cinco euros."),
-    "de" to listOf("Er ist zwei Straßen von hier, auf der linken Seite.", "Sie kostet ungefähr fünf Euro."),
-    "fr" to listOf("Elle est à deux rues d'ici, sur la gauche.", "Il coûte environ cinq euros."),
-    "sv" to listOf("Den ligger två gator härifrån, till vänster.", "Den kostar ungefär femtio kronor."),
+/** A short exchange at a train station, in each language: question, answer, question, answer. */
+private val lines = mapOf(
+    "en" to listOf(
+        "Where is the nearest train station?", "It is two streets from here, on the left.",
+        "Thank you. How much is a ticket to the airport?", "It costs about five euros.",
+    ),
+    "es" to listOf(
+        "¿Dónde está la estación de tren más cercana?", "Está a dos calles de aquí, a la izquierda.",
+        "Gracias. ¿Cuánto cuesta un billete al aeropuerto?", "Cuesta unos cinco euros.",
+    ),
+    "de" to listOf(
+        "Wo ist der nächste Bahnhof?", "Er ist zwei Straßen von hier, auf der linken Seite.",
+        "Danke. Wie viel kostet eine Fahrkarte zum Flughafen?", "Sie kostet ungefähr fünf Euro.",
+    ),
+    "fr" to listOf(
+        "Où est la gare la plus proche ?", "Elle est à deux rues d'ici, sur la gauche.",
+        "Merci. Combien coûte un billet pour l'aéroport ?", "Il coûte environ cinq euros.",
+    ),
+    "sv" to listOf(
+        "Var ligger närmaste tågstation?", "Den ligger två gator härifrån, till vänster.",
+        "Tack. Vad kostar en biljett till flygplatsen?", "Den kostar ungefär femtio kronor.",
+    ),
 )
 
-/** Languages the demo has answers in. */
-val demoLanguages: Set<String> get() = answers.keys
+/** Languages the demo has sentences in; it runs when both sides speak one of them. */
+val demoLanguages: Set<String> get() = lines.keys
 
-/** A short exchange at a train station: (who speaks, what they say). */
-private fun script(far: String): List<Pair<Side, String>> {
-    val (first, second) = answers.getValue(far)
-    return listOf(
-        Side.NEAR to "Where is the nearest train station?",
-        Side.FAR to first,
-        Side.NEAR to "Thank you. How much is a ticket to the airport?",
-        Side.FAR to second,
-    )
-}
+/** The owner asks in [near], the other person answers in [far]: (who speaks, what they say). */
+private fun script(near: String, far: String): List<Pair<Side, String>> =
+    (0 until 4).map { i -> if (i % 2 == 0) Side.NEAR to lines.getValue(near)[i] else Side.FAR to lines.getValue(far)[i] }
 
 /**
  * Debug only: runs a whole conversation with synthesized speech instead of the mic, in real time,
@@ -44,7 +53,7 @@ suspend fun runDemoConversation(app: TranslatorApp): String? {
     val pipeline = app.conversation
     val rate = app.mic.sampleRate
     val gender = app.settings.voiceGender.value
-    val script = script(pipeline.lang(Side.FAR))
+    val script = script(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR))
     val voices = try {
         script.map { (side, text) ->
             val (samples, voiceRate) = app.speaker.render(text, pipeline.lang(side), gender)

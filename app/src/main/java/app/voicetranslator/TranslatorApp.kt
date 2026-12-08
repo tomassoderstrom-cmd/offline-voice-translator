@@ -5,7 +5,6 @@ import android.app.Application
 import app.voicetranslator.pipeline.ConversationPipeline
 import app.voicetranslator.pipeline.Side
 import kotlinx.coroutines.MainScope
-import app.voicetranslator.packs.HUB_LANGUAGE
 import app.voicetranslator.packs.PackManager
 import app.voicetranslator.audio.MicRecorder
 import app.voicetranslator.pipeline.BergamotEngine
@@ -43,7 +42,7 @@ class TranslatorApp : Application() {
     @get:SuppressLint("MissingPermission") // the screen asks for the mic before starting
     val conversation: ConversationPipeline by lazy {
         ConversationPipeline(
-            languages = mapOf(Side.NEAR to HUB_LANGUAGE, Side.FAR to settings.otherLanguage.value),
+            languages = mapOf(Side.NEAR to settings.myLanguage.value, Side.FAR to settings.otherLanguage.value),
             input = listener,
             translator = translator,
             output = speaker,
@@ -57,11 +56,20 @@ class TranslatorApp : Application() {
         )
     }
 
-    /** Saves the other person's language and switches the conversation to it. */
-    fun chooseOtherLanguage(lang: String) {
-        settings.setOtherLanguage(lang)
-        conversation.setLanguage(Side.FAR, lang)
+    /**
+     * Saves [side]'s new language and switches the conversation to it. Choosing the language the
+     * other side already speaks swaps the two, since both people can't speak the same language.
+     */
+    fun chooseLanguage(side: Side, lang: String) {
+        val now = conversation.languages.value
+        val pair = if (now.getValue(side.other) == lang) mapOf(side to lang, side.other to now.getValue(side)) else now + (side to lang)
+        if (pair == now) return
+        settings.setLanguages(pair.getValue(Side.NEAR), pair.getValue(Side.FAR))
+        conversation.setLanguages(pair)
     }
+
+    /** The two people trade languages, e.g. when the phone is passed to the other person. */
+    fun swapLanguages() = chooseLanguage(Side.NEAR, conversation.lang(Side.FAR))
 
     override fun onCreate() {
         super.onCreate()

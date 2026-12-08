@@ -93,18 +93,34 @@ class AppSettings(context: Context) {
         _autoDetect.value = on
     }
 
-    private val _otherLanguage = MutableStateFlow(prefs.getString(KEY_OTHER_LANGUAGE, null) ?: DEFAULT_OTHER_LANGUAGE)
+    private val _myLanguage = MutableStateFlow(prefs.getString(KEY_MY_LANGUAGE, null) ?: DEFAULT_MY_LANGUAGE)
 
-    /** The language of the person across the table. The owner's side is always English. */
+    /** The language of the person holding the phone (the bottom half). */
+    val myLanguage: StateFlow<String> = _myLanguage
+
+    private val _otherLanguage = MutableStateFlow(
+        (prefs.getString(KEY_OTHER_LANGUAGE, null) ?: DEFAULT_OTHER_LANGUAGE).let { saved ->
+            // Never the same as the owner's language; English is always installed, so it is the fallback.
+            if (saved != _myLanguage.value) saved else if (saved != DEFAULT_MY_LANGUAGE) DEFAULT_MY_LANGUAGE else DEFAULT_OTHER_LANGUAGE
+        },
+    )
+
+    /** The language of the person across the table (the top half). */
     val otherLanguage: StateFlow<String> = _otherLanguage
 
-    fun setOtherLanguage(lang: String) {
-        prefs.edit().putString(KEY_OTHER_LANGUAGE, lang).apply()
-        _otherLanguage.value = lang
+    /** Saves both languages at once, e.g. after a swap. They must differ. */
+    fun setLanguages(mine: String, other: String) {
+        require(mine != other) { "both sides speak $mine" }
+        prefs.edit().putString(KEY_MY_LANGUAGE, mine).putString(KEY_OTHER_LANGUAGE, other).apply()
+        _myLanguage.value = mine
+        _otherLanguage.value = other
     }
 
     companion object {
+        private const val KEY_MY_LANGUAGE = "my_language"
         private const val KEY_OTHER_LANGUAGE = "other_language"
+        /** Before 2026-12-08 the owner's side was always English, so older installs keep it. */
+        const val DEFAULT_MY_LANGUAGE = "en"
         const val DEFAULT_OTHER_LANGUAGE = "es"
         private const val KEY_AUTO_DETECT = "auto_detect"
         private const val KEY_PAUSE = "pause_seconds"

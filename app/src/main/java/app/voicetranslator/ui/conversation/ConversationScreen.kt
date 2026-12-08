@@ -48,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,11 +60,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.voicetranslator.BuildConfig
 import app.voicetranslator.TranslatorApp
 import app.voicetranslator.packs.CatalogState
+import app.voicetranslator.packs.HUB_LANGUAGE
 import app.voicetranslator.packs.PackEntry
 import app.voicetranslator.packs.SetupDownload
 import app.voicetranslator.packs.setupDownload
 import app.voicetranslator.packs.languageName
-import app.voicetranslator.ui.languages.OtherLanguageDialog
+import app.voicetranslator.ui.languages.LanguageDialog
 import app.voicetranslator.ui.languages.failureText
 import app.voicetranslator.ui.languages.rememberInstall
 import app.voicetranslator.ui.languages.megabytes
@@ -147,6 +150,10 @@ private val sideTexts = mapOf(
     ),
 )
 
+/** "A", "A and B", "A, B and C". */
+private fun listOfNames(names: List<String>) =
+    if (names.size <= 1) names.joinToString() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+
 /** Language names as the phone's owner reads them: each in its own language, as in the catalog. */
 private fun ownerName(lang: String) = languageName(lang)
 
@@ -156,9 +163,9 @@ private const val MEMORY_NEEDED_BYTES = 1_000_000_000L
 /** With a per-sentence language (Swedish, Parakeet) it is about 1.7 GB (measured 2026-12-08). */
 private const val MEMORY_NEEDED_PER_SENTENCE_BYTES = 1_700_000_000L
 
-/** Free memory a conversation with [far] needs, by the kind of speech model its pack has. */
-private fun memoryNeeded(app: TranslatorApp, far: String): Long =
-    if (PackEntry.readFrom(File(app.packManager.packsDir, far))?.recognizer == PackEntry.PER_SENTENCE) {
+/** Free memory a conversation between [langs] needs, by the kind of speech model their packs have. */
+private fun memoryNeeded(app: TranslatorApp, langs: List<String>): Long =
+    if (langs.any { PackEntry.readFrom(File(app.packManager.packsDir, it))?.recognizer == PackEntry.PER_SENTENCE }) {
         MEMORY_NEEDED_PER_SENTENCE_BYTES
     } else {
         MEMORY_NEEDED_BYTES
@@ -182,7 +189,8 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     var pendingSide by remember { mutableStateOf<Side?>(null) }
     var lowMemorySide by remember { mutableStateOf<Side?>(null) }
     var showHistory by remember { mutableStateOf(false) }
-    var choosingLanguage by remember { mutableStateOf(false) }
+    /** Whose language is being chosen, if any. */
+    var choosingLanguage by remember { mutableStateOf<Side?>(null) }
     val languages by pipeline.languages.collectAsStateWithLifecycle()
     val near = languages.getValue(Side.NEAR)
     val far = languages.getValue(Side.FAR)
@@ -236,25 +244,29 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
 
     fun onSpeak(side: Side) = when {
         pipeline.isRunning -> pipeline.tap(side)
-        !pipeline.modelsLoaded && memoryIsLow(context, memoryNeeded(app, far)) -> lowMemorySide = side
+        !pipeline.modelsLoaded && memoryIsLow(context, memoryNeeded(app, listOf(near, far))) -> lowMemorySide = side
         else -> start(side)
     }
 
-    if (choosingLanguage) {
-        OtherLanguageDialog(
-            current = far,
+    choosingLanguage?.let { side ->
+        LanguageDialog(
+            title = if (side == Side.NEAR) "I speak" else "The other person speaks",
+            current = languages.getValue(side),
+            otherSide = languages.getValue(side.other),
             onChoose = { lang, download ->
                 if (download) install(lang)
-                app.chooseOtherLanguage(lang)
-                choosingLanguage = false
+                app.chooseLanguage(side, lang)
+                choosingLanguage = null
             },
-            onClose = { choosingLanguage = false },
+            onClose = { choosingLanguage = null },
         )
     }
 
     val notReady = missing
     if (notReady != null && !running) {
-        SetupCard(listOf(near, far), onOpenLanguages, onChooseLanguage = { choosingLanguage = true }, onInstalled = { checks++ })
+        // English is needed even when neither person speaks it: it has the pause detector, the language
+        // detector and the voices' pronunciation data, and translations between other languages go through it.
+        SetupCard(listOf(HUB_LANGUAGE, near, far).distinct(), onOpenLanguages, onChooseLanguage = { choosingLanguage = Side.FAR }, onInstalled = { checks++ })
         return
     }
 
@@ -265,7 +277,8 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
             state = state,
             permissionDenied = permissionDenied,
             languages = languages,
-            onChooseLanguage = { choosingLanguage = true },
+            onChooseLanguage = { choosingLanguage = it },
+            onSwap = app::swapLanguages,
             onStop = pipeline::stop,
             onHistory = { showHistory = true },
             onOpenLanguages = onOpenLanguages,
@@ -342,7 +355,7 @@ private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onChoose
             }
             download == null -> CircularProgressIndicator()
             download is SetupDownload.Ready -> {
-                val names = download.names.joinToString(" and ")
+                val names = listOfNames(download.names)
                 Text(
                     if (download.update) {
                         "$names needs an update before you can start. It is a one-time download; after that, everything works offline."
@@ -470,7 +483,8 @@ private fun MiddleBar(
     state: ConversationState,
     permissionDenied: Boolean,
     languages: Map<Side, String>,
-    onChooseLanguage: () -> Unit,
+    onChooseLanguage: (Side) -> Unit,
+    onSwap: () -> Unit,
     onStop: () -> Unit,
     onHistory: () -> Unit,
     onOpenLanguages: () -> Unit,
@@ -481,15 +495,20 @@ private fun MiddleBar(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Changing a language ends the conversation, so it is only offered while it is off.
+        // The other person's language first: their half is the top one.
+        if (state.phase == Phase.OFF) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onChooseLanguage(Side.FAR) }) { Text("${ownerName(languages.getValue(Side.FAR))} ▾") }
+                TextButton(onClick = onSwap, modifier = Modifier.semantics { contentDescription = "Swap languages" }) { Text("⇅") }
+                TextButton(onClick = { onChooseLanguage(Side.NEAR) }) { Text("${ownerName(languages.getValue(Side.NEAR))} ▾") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.phase != Phase.OFF) OutlinedButton(onClick = onStop) { Text("Stop") }
-            // Changing the language ends the conversation, so it is only offered while it is off.
-            if (state.phase == Phase.OFF) {
-                TextButton(onClick = onChooseLanguage) { Text("${ownerName(languages.getValue(Side.FAR))} ▾") }
-            }
             if (state.turns.isNotEmpty()) TextButton(onClick = onHistory) { Text("History") }
             // The demo has sentences for a few languages only.
-            if (BuildConfig.DEBUG && state.phase == Phase.OFF && languages[Side.FAR] in demoLanguages) {
+            if (BuildConfig.DEBUG && state.phase == Phase.OFF && demoLanguages.containsAll(languages.values)) {
                 TextButton(onClick = onDemo) { Text("Demo") }
             }
         }
@@ -502,10 +521,6 @@ private fun MiddleBar(
             }
             is Notice.MicProblem -> "Could not use the microphone: ${n.detail}. Another app may be using it."
             Notice.LowMemory -> "The phone ran out of memory. Close other apps and tap Speak again."
-            Notice.NotUnderstood -> {
-                val (a, b) = listOf(Side.NEAR, Side.FAR).map { ownerName(languages.getValue(it)) }
-                "That was not $a or $b, so it was not translated."
-            }
             is Notice.Failed -> "Something went wrong: ${n.detail}"
         }
         notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }

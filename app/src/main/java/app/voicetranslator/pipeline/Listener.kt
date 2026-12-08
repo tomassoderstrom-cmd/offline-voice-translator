@@ -37,9 +37,6 @@ sealed interface Heard {
      * in the expected language after one in the other.
      */
     data class Language(val lang: String) : Heard
-
-    /** With language detection: a sentence in neither language ([detected]) was dropped. */
-    data class NotUnderstood(val detected: String) : Heard
 }
 
 /**
@@ -79,7 +76,9 @@ class Listener(
      * With [detectAmong] (two or more languages, M7), each sentence starts in [lang] but its
      * language is checked as it goes (see [CHECK_EVERY_SAMPLES]). If it is another of
      * [detectAmong], its audio so far goes to that language's recognizer ([Heard.Language]).
-     * A sentence in none of them is dropped ([Heard.NotUnderstood]).
+     * A sentence the detector names as none of them stays in the language it is in: on real
+     * voices Whisper tiny often names a wrong language (Greek, Chinese, Latin; phone test
+     * 2026-12-08), so throwing such sentences away lost real speech.
      */
     override fun listen(
         lang: String,
@@ -180,12 +179,6 @@ class Listener(
                         // A last check on the whole sentence, unless the language is settled or little
                         // was added since the previous check. It delays the translation by its run time.
                         if (!settled && keptSamples - checkedSamples >= FINAL_CHECK_MIN_NEW_SAMPLES) checkAndMaybeSwitch()
-                        if (verdict == null && keptSamples >= DROP_MIN_SAMPLES) {
-                            log("lid dropped detected=$detected audio=${keptSamples * 1000L / SAMPLE_RATE}ms reason=$reason")
-                            emit(Heard.NotUnderstood(detected))
-                            resetUtterance(more)
-                            return
-                        }
                     }
                     val final = stream.finish()
                     // Includes the last language check, which also delays the translation.
@@ -346,8 +339,5 @@ class Listener(
 
         /** At the end, the whole sentence is checked again if at least this much is new. */
         const val FINAL_CHECK_MIN_NEW_SAMPLES = SAMPLE_RATE / 2
-
-        /** A sentence in neither language is only dropped when it is this long (spike: from 2 s on). */
-        const val DROP_MIN_SAMPLES = SAMPLE_RATE * 2
     }
 }

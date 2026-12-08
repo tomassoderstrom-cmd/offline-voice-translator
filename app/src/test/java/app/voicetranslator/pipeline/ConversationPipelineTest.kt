@@ -56,10 +56,6 @@ class ConversationPipelineTest {
                 if (code == -9) emit(Heard.SilenceTimeout(silenceTimeoutSeconds))
                 if (code == -5) emit(Heard.Language("es"))
                 if (code == -6) emit(Heard.Language("en"))
-                if (code == -7) {
-                    words.clear()
-                    emit(Heard.NotUnderstood("sv"))
-                }
                 code != -9
             }.collect { emit(it) }
             if (words.isNotEmpty()) emit(Heard.Final(words.joinToString(" ")))
@@ -459,25 +455,6 @@ class ConversationPipelineTest {
     }
 
     @Test
-    fun `a sentence in neither language is not translated and says so`() = runTest {
-        val rig = Rig(this, autoDetect = true)
-        rig.pipeline.tap(Side.NEAR)
-        runCurrent()
-        rig.say(201, -7)
-        runCurrent()
-        assertEquals(Notice.NotUnderstood, rig.state.notice)
-        assertTrue(rig.state.turns.isEmpty())
-        assertTrue(rig.translator.calls.isEmpty())
-        assertEquals(Phase.LISTENING, rig.state.phase)
-        assertEquals("", rig.state.partial)
-        // The next sentence is translated, and the note goes away.
-        rig.say(1, -1)
-        finishTurn()
-        assertEquals(1, rig.state.turns.size)
-        assertNull(rig.state.notice)
-    }
-
-    @Test
     fun `tapping a side during a conversation forces that language for the next sentence`() = runTest {
         val rig = Rig(this, autoDetect = true)
         rig.pipeline.tap(Side.NEAR)
@@ -529,5 +506,38 @@ class ConversationPipelineTest {
         runCurrent()
         assertEquals(1, rig.state.turns.size)
         assertEquals(Phase.LISTENING, rig.state.phase)
+    }
+
+    @Test
+    fun `swapping the languages keeps the history, each turn on the side that now speaks its language`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        advanceTimeBy(3000); runCurrent()
+        assertEquals(listOf(Turn(Side.NEAR, "w1", "es:w1")), rig.state.turns)
+
+        rig.pipeline.setLanguages(mapOf(Side.NEAR to "es", Side.FAR to "en"))
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
+        assertEquals("the English sentence is now the far side's", listOf(Turn(Side.FAR, "w1", "es:w1")), rig.state.turns)
+    }
+
+    @Test
+    fun `neither side has to speak English`() = runTest {
+        val rig = Rig(this)
+        rig.pipeline.setLanguages(mapOf(Side.NEAR to "sv", Side.FAR to "de"))
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertEquals("sv", rig.input.listens.last())
+        assertEquals("English recognition is let go", setOf("sv", "de"), rig.input.kept.last())
+        rig.say(1, -1)
+        advanceTimeBy(3000); runCurrent()
+        assertEquals(listOf(Turn(Side.NEAR, "w1", "de:w1")), rig.state.turns)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `both sides can't speak the same language`() = runTest {
+        Rig(this).pipeline.setLanguages(mapOf(Side.NEAR to "es", Side.FAR to "es"))
     }
 }

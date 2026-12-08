@@ -4,13 +4,14 @@ import app.voicetranslator.packs.PackState.Status
 import java.util.Locale
 
 /*
- * Which packs the language pickers offer. English is always the phone owner's side (the hub,
- * PLAN.md decision 1); the other person can speak any other installed language.
+ * Which packs the language pickers offer. Either person can speak any installed language,
+ * English included; translations between two other languages go through English (PLAN.md
+ * decision 1), which is why the English pack is always installed.
  */
 
-/** Languages the other person can speak right now: installed, except English. */
+/** Languages either person can speak right now: every installed one. */
 fun installedChoices(packs: List<PackState>): List<PackState> =
-    packs.filter { it.lang != HUB_LANGUAGE && it.status is Status.Installed }
+    packs.filter { it.status is Status.Installed }
 
 /** Languages the Add language list offers: not installed and not already downloading. */
 fun addableChoices(packs: List<PackState>): List<PackState> =

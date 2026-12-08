@@ -169,4 +169,16 @@ class TranslatorTest {
         t.translate("hallo", "de", "en")
         assertEquals("German was not reloaded", 2, created.size)
     }
+
+    @Test
+    fun aPairWithoutEnglishKeepsItsModelsLoaded() = runTest {
+        // fr -> es goes through English, but both models live in the fr and es packs.
+        installFake("en"); installFake("es"); installFake("fr")
+        val t = translator(StandardTestDispatcher(testScheduler))
+        t.translate("bonjour", "fr", "es")
+        t.keepOnly(setOf("fr", "es"))
+        assertTrue(created.none { it.closed })
+        t.translate("bonjour", "fr", "es")
+        assertEquals(2, created.size)
+    }
 }

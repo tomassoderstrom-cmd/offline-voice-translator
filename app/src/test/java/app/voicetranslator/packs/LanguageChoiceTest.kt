@@ -16,9 +16,9 @@ class LanguageChoiceTest {
     )
 
     @Test
-    fun theOtherPersonCanSpeakAnyInstalledLanguageButEnglish() {
-        // English is the owner's side; an outdated pack still counts (the conversation offers the update).
-        assertEquals(listOf("es"), installedChoices(packs).map { it.lang })
+    fun eitherPersonCanSpeakAnyInstalledLanguage() {
+        // English too; an outdated pack still counts (the conversation offers the update).
+        assertEquals(listOf("en", "es"), installedChoices(packs).map { it.lang })
     }
 
     @Test
