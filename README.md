@@ -10,6 +10,14 @@ internet is only needed to download language packs.
 > Status: personal project, work in progress (version 0.1.0). It works on the author's phone
 > (Xiaomi 11T, Android 14). No release APK yet; build it from source.
 
+<p align="center">
+  <img src="docs/screenshots/conversation.png" width="250" alt="Conversation screen: the top half, upside down, is in Swedish for the other person; the bottom half is in English">
+  &nbsp;
+  <img src="docs/screenshots/languages.png" width="250" alt="Languages screen with English, Spanish, German and Swedish installed and an Add language button">
+  &nbsp;
+  <img src="docs/screenshots/settings.png" width="250" alt="Settings screen with a voice choice for each person">
+</p>
+
 ## Features
 
 - **Two-person conversation.** Either person can speak any installed language, and a swap
