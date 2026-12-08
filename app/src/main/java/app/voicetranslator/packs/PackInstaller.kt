@@ -65,7 +65,7 @@ class PackInstaller(
         // An update usually changes one component; the others are copied from the installed
         // version instead of downloaded again (they passed their sha256 check when installed).
         val reusable = reusableComponents(pack, staging)
-        val reuseBytes = reusable.sumOf { pack.components.getValue(it).sumOf { f -> f.bytes } }
+        val reuseBytes = reusable.keys.sumOf { pack.components.getValue(it).sumOf { f -> f.bytes } }
 
         val total = pack.totalBytes
         val remaining = total - doneBytes() - reuseBytes
@@ -74,9 +74,8 @@ class PackInstaller(
         val free = freeBytes()
         if (free < needed) throw NotEnoughStorageException(needed, free)
 
-        for (component in reusable) {
+        for ((component, from) in reusable) {
             // Copy then rename, so an interrupted copy is never mistaken for a finished one.
-            val from = File(packsDir, "${pack.lang}/$component")
             val tmp = File(staging, "$component.copying").apply { deleteRecursively() }
             from.copyRecursively(tmp)
             File(staging, component).deleteRecursively()
@@ -121,18 +120,26 @@ class PackInstaller(
     }
 
     /**
-     * Components of [pack] whose files (names, checksums, sizes) are identical in the installed
-     * version and not yet in [staging]. The installed `pack.json` says what is there.
+     * Components of [pack] not yet in [staging] whose files (names, checksums, sizes) are already
+     * on the phone, with the folder to copy them from. The installed version of the pack is
+     * looked at first, then every other installed pack: when Swedish moved its recognizer into
+     * the shared Parakeet model, the model was copied from the Swedish pack, not downloaded again.
+     * Each installed `pack.json` says what is there.
      */
-    private fun reusableComponents(pack: PackEntry, staging: File): List<String> {
-        val dir = File(packsDir, pack.lang)
-        if (installed.read().none { it.lang == pack.lang }) return emptyList()
-        val old = PackEntry.readFrom(dir) ?: return emptyList()
-        return pack.components.filter { (component, files) ->
-            sameFiles(old.components[component], files) == true &&
-                File(dir, component).isDirectory &&
-                !File(staging, component).exists()
-        }.keys.toList()
+    private fun reusableComponents(pack: PackEntry, staging: File): Map<String, File> {
+        val listed = installed.read().map { it.lang }
+        val sources = (listOf(pack.lang) + listed).distinct().filter { it in listed }
+            .mapNotNull { lang -> PackEntry.readFrom(File(packsDir, lang))?.let { lang to it } }
+        val out = mutableMapOf<String, File>()
+        for ((component, files) in pack.components) {
+            if (File(staging, component).exists()) continue
+            out[component] = sources.firstNotNullOfOrNull { (lang, entry) ->
+                entry.components.entries.firstOrNull { (name, have) ->
+                    sameFiles(have, files) == true && File(packsDir, "$lang/$name").isDirectory
+                }?.let { File(packsDir, "$lang/${it.key}") }
+            } ?: continue
+        }
+        return out
     }
 
     /** Removes an installed pack and frees its storage. English cannot be removed. */

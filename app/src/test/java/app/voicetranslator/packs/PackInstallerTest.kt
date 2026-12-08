@@ -367,6 +367,22 @@ class PackInstallerTest {
     }
 
     @Test
+    fun aSharedModelIsCopiedFromAnotherPackThatHasIt() {
+        // Swedish v1 carried the Parakeet recognizer itself; the shared model has the same files.
+        installer().install(spanish().copy(lang = "sv", name = "Svenska"))
+        requests.clear()
+        val shared = PackEntry(
+            lang = "parakeet-v3", name = "Speech recognition", version = 1,
+            components = mapOf("asr" to listOf(file("encoder.onnx", modelBytes), file("tokens.txt", tokenBytes))),
+        )
+        installer().install(shared)
+
+        assertEquals("nothing is downloaded again", emptyList<String>(), requests.map { it.first })
+        assertArrayEquals(modelBytes, File(packsDir, "parakeet-v3/asr/encoder.onnx").readBytes())
+        assertTrue("the source pack is untouched", File(packsDir, "sv/asr/encoder.onnx").exists())
+    }
+
+    @Test
     fun installedListSurvivesANewInstance() {
         installer().install(spanish())
         assertEquals(listOf(InstalledPacks.Entry("es", 1)), InstalledPacks(packsDir).read())

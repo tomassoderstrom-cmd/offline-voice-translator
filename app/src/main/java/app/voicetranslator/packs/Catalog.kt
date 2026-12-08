@@ -9,14 +9,22 @@ import java.io.File
 data class Catalog(
     val version: Int,
     val packs: List<PackEntry>,
+    /**
+     * Models several language packs use, such as the Parakeet recognizer (25 languages, 670 MB).
+     * Downloaded once, with the first language that [PackEntry.needs] it, and deleted with the
+     * last. Not shown as languages. Older apps ignore this list.
+     */
+    val shared: List<PackEntry> = emptyList(),
 ) {
     fun pack(lang: String): PackEntry? = packs.firstOrNull { it.lang == lang }
+
+    fun shared(id: String): PackEntry? = shared.firstOrNull { it.lang == id }
 
     /**
      * How up to date this catalog is. [version] is the file format and does not change, but
      * pack versions only go up and packs are only added, so a newer catalog has a larger sum.
      */
-    val freshness: Int get() = packs.sumOf { it.version }
+    val freshness: Int get() = packs.sumOf { it.version } + shared.sumOf { it.version }
 
     companion object {
         // ignoreUnknownKeys: an older app must still read a newer catalog that has extra fields.
@@ -29,8 +37,12 @@ data class Catalog(
         val sha256 = Regex("[0-9a-f]{64}")
         // A file name ends up as a path on disk, so it must not be able to escape the pack folder.
         val safeName = Regex("[A-Za-z0-9._-]+")
+        for (s in shared) require(s.lang.matches(Regex("[a-z][a-z0-9-]{3,40}"))) { "bad shared id: ${s.lang}" }
         for (pack in packs) {
             require(pack.lang.matches(Regex("[a-z]{2,3}"))) { "bad language code: ${pack.lang}" }
+            for (need in pack.needs) require(shared(need) != null) { "${pack.lang} needs $need, which is not in the catalog" }
+        }
+        for (pack in packs + shared) {
             for ((component, files) in pack.components) {
                 require(component.matches(safeName)) { "bad component name: $component" }
                 for (f in files) {
@@ -49,6 +61,19 @@ data class Catalog(
             }
         }
     }
+}
+
+/** Shared models [pack] needs that are not installed, or are older than this catalog's ([installed]: id to version). */
+fun Catalog.sharedToInstall(pack: PackEntry, installed: Map<String, Int>): List<PackEntry> =
+    pack.needs.mapNotNull(::shared).filter { (installed[it.lang] ?: 0) < it.version }
+
+/**
+ * Installed shared models that no installed language needs any more ([needs]: what each
+ * installed language pack needs, read from its pack.json). They can be deleted.
+ */
+fun unneededShared(installedIds: Collection<String>, sharedIds: Collection<String>, needs: Collection<List<String>>): List<String> {
+    val used = needs.flatten().toSet()
+    return installedIds.filter { it in sharedIds && it !in used }
 }
 
 /** The most up-to-date of [candidates] (see [Catalog.freshness]); on a tie, the first one. */
@@ -78,7 +103,10 @@ data class PackEntry(
     val version: Int,
     /** Component name ("asr", "mt_to_en", "mt_from_en", "tts") to the files it is made of. */
     val components: Map<String, List<PackFile>>,
-    /** Speaking voices, one per gender. Empty in catalogs older than voice choice. */
+    /**
+     * Speaking voices, at most one per gender. A language with a single voice uses it for both
+     * settings. Empty in catalogs older than voice choice.
+     */
     val voices: List<Voice> = emptyList(),
     /**
      * What kind of speech model the `asr` component is: [STREAMING] (Kroko, words appear while
@@ -86,10 +114,16 @@ data class PackEntry(
      * streaming model exists, see docs/models.md). Missing in older catalogs, which were all streaming.
      */
     val recognizer: String = STREAMING,
+    /**
+     * Shared models ([Catalog.shared]) this pack uses, e.g. the speech recognizer of a
+     * per-sentence language. Installed before the pack itself.
+     */
+    val needs: List<String> = emptyList(),
 ) {
     val totalBytes: Long get() = components.values.sumOf { files -> files.sumOf { it.bytes } }
 
-    fun voice(gender: Gender): Voice? = voices.firstOrNull { it.gender == gender.id }
+    /** The voice of [gender], or the pack's only voice when it has none of that gender. */
+    fun voice(gender: Gender): Voice? = voices.firstOrNull { it.gender == gender.id } ?: voices.firstOrNull()
 
     /**
      * Bytes to download to get from [installed] (the version on the phone, or null) to this one.
@@ -108,6 +142,9 @@ data class PackEntry(
     companion object {
         const val STREAMING = "streaming"
         const val PER_SENTENCE = "per_sentence"
+
+        /** No speech recognition for this language: its speaker types instead (see ConversationPipeline.type). */
+        const val NONE = "none"
         private const val PACK_FILE = "pack.json"
         private val json = Json { ignoreUnknownKeys = true }
 

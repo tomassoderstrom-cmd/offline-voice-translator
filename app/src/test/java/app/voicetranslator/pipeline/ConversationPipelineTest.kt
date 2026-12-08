@@ -85,16 +85,19 @@ class ConversationPipelineTest {
     private class FakeOutput(private val millis: Long = 1000, private val firstAudioMillis: Long = 200) : SpeechOutput {
         val spoken = mutableListOf<Pair<String, String>>()
         val speeds = mutableListOf<Float>()
+        val genders = mutableListOf<Gender>()
+        val preloaded = mutableListOf<Pair<String, Gender>>()
         var finished = 0
         override suspend fun speak(text: String, lang: String, gender: Gender, speed: Float, onFirstAudio: () -> Unit) {
             spoken += text to lang
+            genders += gender
             speeds += speed
             delay(firstAudioMillis)
             onFirstAudio()
             delay(millis - firstAudioMillis)
             finished++
         }
-        override suspend fun preload(lang: String, gender: Gender) = Unit
+        override suspend fun preload(lang: String, gender: Gender) { preloaded += lang to gender }
     }
 
     private class Rig(
@@ -105,6 +108,8 @@ class ConversationPipelineTest {
         speed: Float = 1f,
         pause: Float = 0.5f,
         autoDetect: Boolean = false,
+        /** Languages without speech recognition: their speaker types. */
+        typing: Set<String> = emptySet(),
     ) {
         val mic = Channel<FloatArray>(Channel.UNLIMITED)
         val logs = mutableListOf<String>()
@@ -114,10 +119,11 @@ class ConversationPipelineTest {
             translator = translator,
             output = output,
             audioSource = { mic.receiveAsFlow() },
-            gender = { Gender.FEMALE },
+            gender = { if (it == Side.NEAR) Gender.MALE else Gender.FEMALE },
             speed = { speed },
             pauseSeconds = { pause },
             autoDetect = { autoDetect },
+            canHear = { it !in typing },
             silenceTimeoutSeconds = { 10 },
             scope = scope.backgroundScope,
             clock = { scope.testScheduler.currentTime * 1_000_000 },
@@ -539,5 +545,53 @@ class ConversationPipelineTest {
     @Test(expected = IllegalArgumentException::class)
     fun `both sides can't speak the same language`() = runTest {
         Rig(this).pipeline.setLanguages(mapOf(Side.NEAR to "es", Side.FAR to "es"))
+    }
+
+    @Test
+    fun `each person's words are spoken in their own voice`() = runTest {
+        val rig = Rig(this) // the owner (NEAR) picked male, the other person female
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        assertEquals(setOf("es" to Gender.MALE, "en" to Gender.FEMALE), rig.output.preloaded.toSet())
+        rig.say(1, -1)
+        finishTurn()
+        rig.say(2, -1)
+        finishTurn()
+        assertEquals(listOf(Gender.MALE, Gender.FEMALE), rig.output.genders)
+    }
+
+    @Test
+    fun `a typed sentence starts the conversation, is spoken, and then the other person is listened to`() = runTest {
+        val rig = Rig(this, autoDetect = true, typing = setOf("es"))
+        rig.pipeline.type(Side.FAR, "  hola  ")
+        finishTurn()
+        assertEquals(listOf(Turn(Side.FAR, "hola", "en:hola")), rig.state.turns)
+        assertEquals(listOf("en:hola" to "en"), rig.output.spoken)
+        assertEquals(Phase.LISTENING, rig.state.phase)
+        assertEquals(Side.NEAR, rig.state.listeningTo)
+        assertEquals("no Spanish recognizer is loaded or listened for", listOf("en"), rig.input.listens.distinct())
+        assertTrue(rig.logs.any { it.startsWith("turn es->en") && it.endsWith("typed=true") })
+    }
+
+    @Test
+    fun `after the speaking person, the mic keeps listening to them while the other types`() = runTest {
+        val rig = Rig(this, typing = setOf("es"))
+        rig.pipeline.tap(Side.NEAR)
+        runCurrent()
+        rig.say(1, -1)
+        finishTurn()
+        assertEquals(Side.NEAR, rig.state.listeningTo) // not FAR: nobody can hear Spanish
+        rig.pipeline.type(Side.FAR, "hola") // typed while the mic listens
+        finishTurn()
+        assertEquals(listOf(Turn(Side.NEAR, "w1", "es:w1"), Turn(Side.FAR, "hola", "en:hola")), rig.state.turns)
+        assertEquals(Side.NEAR, rig.state.listeningTo)
+    }
+
+    @Test
+    fun `typing nothing does nothing`() = runTest {
+        val rig = Rig(this, typing = setOf("es"))
+        rig.pipeline.type(Side.FAR, "   ")
+        runCurrent()
+        assertEquals(Phase.OFF, rig.state.phase)
     }
 }

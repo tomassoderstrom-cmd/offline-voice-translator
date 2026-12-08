@@ -40,6 +40,13 @@ class CatalogTest {
         assertEquals(null, Catalog.parse(catalog()).pack("en")!!.voice(Gender.FEMALE))
     }
 
+    @Test
+    fun aPackWithOneVoiceUsesItForBothSettings() {
+        val one = Catalog.parse(catalog(voices = """{"gender": "male", "component": "voice_sharvard", "model": "voice.onnx", "speaker": 0}""")).pack("es")!!
+        assertEquals("male", one.voice(Gender.FEMALE)!!.gender)
+        assertEquals("male", one.voice(Gender.MALE)!!.gender)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsVoicePointingAtAMissingFile() {
         Catalog.parse(catalog(voices = """{"gender": "female", "component": "voice_sharvard", "model": "nope.onnx", "speaker": 0}"""))
@@ -141,10 +148,37 @@ class CatalogTest {
         // Swedish has no streaming model, so it is recognized after each sentence (docs/models.md).
         assertEquals(PackEntry.PER_SENTENCE, c.pack("sv")!!.recognizer)
         assertEquals(PackEntry.STREAMING, c.pack("es")!!.recognizer)
-        // Every pack offers both voices (Settings has one Female / Male switch for all languages).
-        for (pack in c.packs) {
-            assertTrue("${pack.lang} female voice", pack.voice(Gender.FEMALE) != null)
-            assertTrue("${pack.lang} male voice", pack.voice(Gender.MALE) != null)
-        }
+        // Every pack can speak; a pack with one voice uses it for both settings.
+        for (pack in c.packs) assertTrue("${pack.lang} has a voice", pack.voices.isNotEmpty())
+    }
+
+    private val withShared = """
+        {"version": 1, "packs": [
+          {"lang": "sv", "name": "Svenska", "version": 2, "recognizer": "per_sentence", "needs": ["parakeet-v3"],
+           "components": {"mt": [{"name": "m.bin", "url": "https://x/m", "sha256": "$hash", "bytes": 3}]}},
+          {"lang": "it", "name": "Italiano", "version": 1, "recognizer": "per_sentence", "needs": ["parakeet-v3"],
+           "components": {"mt": [{"name": "m.bin", "url": "https://x/m", "sha256": "$hash", "bytes": 3}]}}
+        ], "shared": [
+          {"lang": "parakeet-v3", "name": "Speech recognition", "version": 1,
+           "components": {"asr": [{"name": "encoder.int8.onnx", "url": "https://x/e", "sha256": "$hash", "bytes": 600}]}}
+        ]}
+    """.trimIndent()
+
+    @Test
+    fun aSharedModelIsInstalledOnceAndKeptWhileALanguageNeedsIt() {
+        val c = Catalog.parse(withShared)
+        assertEquals(listOf("sv", "it"), c.packs.map { it.lang }) // not listed as a language
+        val sv = c.pack("sv")!!
+        assertEquals(listOf("parakeet-v3"), c.sharedToInstall(sv, emptyMap()).map { it.lang })
+        assertEquals(emptyList<PackEntry>(), c.sharedToInstall(sv, mapOf("parakeet-v3" to 1)))
+        assertEquals("a newer shared model is fetched", 1, c.sharedToInstall(sv, mapOf("parakeet-v3" to 0)).size)
+        val ids = listOf("parakeet-v3")
+        assertEquals(emptyList<String>(), unneededShared(listOf("en", "it", "parakeet-v3"), ids, listOf(emptyList(), listOf("parakeet-v3"))))
+        assertEquals(listOf("parakeet-v3"), unneededShared(listOf("en", "parakeet-v3"), ids, listOf(emptyList())))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsAPackNeedingAMissingSharedModel() {
+        Catalog.parse(withShared.replace(""""needs": ["parakeet-v3"]""", """"needs": ["nope-model"]"""))
     }
 }

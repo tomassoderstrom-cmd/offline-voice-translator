@@ -75,4 +75,36 @@ class AsrFilesTest {
             assertEquals(PackUnavailableException.Reason.PACK_OUTDATED, e.reason)
         }
     }
+
+    @Test
+    fun aPackOnTheSharedModelUsesItsFiles() {
+        install("parakeet-v3", null, parakeetFiles)
+        PackEntry("sv", "sv", 2, emptyMap(), recognizer = PackEntry.PER_SENTENCE, needs = listOf("parakeet-v3"))
+            .writeTo(File(packsDir, "sv").apply { mkdirs() })
+        installed.put(InstalledPacks.Entry("sv", 2))
+        val files = AsrFiles.resolve(packsDir, installed, "sv")
+        assertEquals(File(packsDir, "parakeet-v3/asr/encoder.int8.onnx"), files.encoder)
+        assertEquals("the shared model's key, so languages share one copy", "parakeet-v3-v1-asr", files.key)
+    }
+
+    @Test
+    fun aPackWhoseSharedModelIsMissingIsOutdated() {
+        PackEntry("sv", "sv", 2, emptyMap(), recognizer = PackEntry.PER_SENTENCE, needs = listOf("parakeet-v3"))
+            .writeTo(File(packsDir, "sv").apply { mkdirs() })
+        installed.put(InstalledPacks.Entry("sv", 2))
+        try {
+            AsrFiles.resolve(packsDir, installed, "sv")
+            fail("should not resolve")
+        } catch (e: PackUnavailableException) {
+            assertEquals(PackUnavailableException.Reason.PACK_OUTDATED, e.reason)
+        }
+    }
+
+    @Test
+    fun aTypingLanguageCannotBeHeard() {
+        PackEntry("tr", "tr", 1, emptyMap(), recognizer = PackEntry.NONE).writeTo(File(packsDir, "tr").apply { mkdirs() })
+        assertFalse(AsrFiles.canHear(packsDir, "tr"))
+        install("es", null, streamingFiles)
+        assertTrue(AsrFiles.canHear(packsDir, "es"))
+    }
 }

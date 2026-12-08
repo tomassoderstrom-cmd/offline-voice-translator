@@ -9,16 +9,31 @@ import kotlinx.coroutines.flow.StateFlow
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    private val _voiceGender = MutableStateFlow(
-        Gender.entries.firstOrNull { it.id == prefs.getString(KEY_VOICE, null) } ?: Gender.FEMALE,
-    )
+    private fun savedGender(key: String, default: Gender) =
+        Gender.entries.firstOrNull { it.id == prefs.getString(key, null) } ?: default
 
-    /** Which voice speaks translations. One choice for every language. */
-    val voiceGender: StateFlow<Gender> = _voiceGender
+    private val _myVoice = MutableStateFlow(savedGender(KEY_VOICE, Gender.FEMALE))
 
-    fun setVoiceGender(gender: Gender) {
+    /**
+     * The voice that speaks the phone owner's words in the other person's language. Each person
+     * has their own, so a man's words can be spoken by a male voice and a woman's by a female one.
+     */
+    val myVoice: StateFlow<Gender> = _myVoice
+
+    // Before each person had a voice, one choice applied to both; it stays the starting point.
+    private val _otherVoice = MutableStateFlow(savedGender(KEY_OTHER_VOICE, _myVoice.value))
+
+    /** The voice that speaks the other person's words in the owner's language. */
+    val otherVoice: StateFlow<Gender> = _otherVoice
+
+    fun setMyVoice(gender: Gender) {
         prefs.edit().putString(KEY_VOICE, gender.id).apply()
-        _voiceGender.value = gender
+        _myVoice.value = gender
+    }
+
+    fun setOtherVoice(gender: Gender) {
+        prefs.edit().putString(KEY_OTHER_VOICE, gender.id).apply()
+        _otherVoice.value = gender
     }
 
     private val _micTimeoutSeconds = MutableStateFlow(
@@ -127,6 +142,7 @@ class AppSettings(context: Context) {
         /** Short (the M5 default), Medium, Long. */
         val PAUSE_CHOICES = listOf(0.5f, 0.8f, 1.2f)
         private const val KEY_VOICE = "voice_gender"
+        private const val KEY_OTHER_VOICE = "other_voice_gender"
         private const val KEY_MIC_TIMEOUT = "mic_timeout_seconds"
         private const val KEY_TEXT_SCALE = "text_scale"
         private const val KEY_SPEECH_SPEED = "speech_speed"

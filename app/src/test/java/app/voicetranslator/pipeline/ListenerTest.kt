@@ -490,4 +490,29 @@ class ListenerTest {
         assertEquals(1, detectors.size)
         assertTrue(!detectors.single().closed)
     }
+
+    /** Two per-sentence languages on the one shared Parakeet model. */
+    private fun installShared() {
+        val dir = File(packsDir, "parakeet-v3/asr").apply { mkdirs() }
+        listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt").forEach { File(dir, it).writeText("x") }
+        installed.put(InstalledPacks.Entry("parakeet-v3", 1))
+        for (lang in listOf("sv", "it")) {
+            app.voicetranslator.packs.PackEntry(lang, lang, 1, emptyMap(), recognizer = "per_sentence", needs = listOf("parakeet-v3"))
+                .writeTo(File(packsDir, lang).apply { mkdirs() })
+            installed.put(InstalledPacks.Entry(lang, 1))
+        }
+    }
+
+    @Test
+    fun twoLanguagesOnTheSharedModelLoadItOnce() = runTest {
+        installShared()
+        val l = listener(testScheduler)
+        l.preload("sv")
+        l.preload("it")
+        assertEquals("one copy in memory for both", 1, engines.size)
+        l.keepOnly(setOf("it"))
+        assertTrue("Italian still uses it", !engines.single().closed)
+        l.keepOnly(emptySet())
+        assertTrue(engines.single().closed)
+    }
 }

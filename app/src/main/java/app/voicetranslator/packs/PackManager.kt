@@ -41,6 +41,8 @@ data class PackState(
     val status: Status,
     /** What installing or updating would download; less than [bytes] for most updates. */
     val downloadBytes: Long = bytes,
+    /** False for a language without speech recognition: its speaker types. */
+    val canHear: Boolean = true,
 ) {
     sealed interface Status {
         data object NotInstalled : Status
@@ -86,9 +88,19 @@ class PackManager(private val context: Context) {
                 @Suppress("UNCHECKED_CAST")
                 val info = (array[i] as List<WorkInfo>).firstOrNull()
                 val onPhone = if (p.lang in installed) PackEntry.readFrom(File(packsDir, p.lang)) else null
+                // A shared model it needs that is missing or outdated counts as an update of the pack.
+                val shared = catalog.sharedToInstall(p, installed)
+                val sharedBytes = shared.sumOf { s ->
+                    s.downloadBytesFrom(if (s.lang in installed) PackEntry.readFrom(File(packsDir, s.lang)) else null)
+                }
+                val status = status(p, installed[p.lang], info).let {
+                    if (it is PackState.Status.Installed && shared.isNotEmpty()) PackState.Status.Installed(updateAvailable = true) else it
+                }
                 PackState(
-                    p.lang, p.name, p.totalBytes, p.isRemovable, status(p, installed[p.lang], info),
-                    downloadBytes = p.downloadBytesFrom(onPhone),
+                    p.lang, p.name, p.totalBytes + p.needs.mapNotNull(catalog::shared).sumOf { it.totalBytes },
+                    p.isRemovable, status,
+                    downloadBytes = (if (p.lang in installed && installed.getValue(p.lang) >= p.version) 0 else p.downloadBytesFrom(onPhone)) + sharedBytes,
+                    canHear = p.recognizer != PackEntry.NONE,
                 )
             }
         }
@@ -156,6 +168,14 @@ class PackManager(private val context: Context) {
 
     suspend fun delete(lang: String) = withContext(Dispatchers.IO) {
         installer.delete(lang)
+        // A shared model (Parakeet) goes with the last language that used it.
+        val sharedIds = cachedCatalog()?.shared?.map { it.lang }.orEmpty()
+        val installed = installedPacks.read().map { it.lang }
+        val needs = installed.filter { it !in sharedIds }.map { PackEntry.readFrom(File(packsDir, it))?.needs.orEmpty() }
+        for (id in unneededShared(installed, sharedIds, needs)) {
+            Log.i(PackDownloadWorker.TAG, "deleting shared $id: no language needs it")
+            installer.delete(id)
+        }
         changes.value++
     }
 

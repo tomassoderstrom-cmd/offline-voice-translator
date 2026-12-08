@@ -38,7 +38,8 @@ import app.voicetranslator.ui.conversation.TranslateTest
 fun SettingsScreen() {
     val app = LocalContext.current.applicationContext as TranslatorApp
     val settings = app.settings
-    val gender by settings.voiceGender.collectAsStateWithLifecycle()
+    val myVoice by settings.myVoice.collectAsStateWithLifecycle()
+    val otherVoice by settings.otherVoice.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -46,26 +47,19 @@ fun SettingsScreen() {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 8.dp))
 
-        Text("Voice", style = MaterialTheme.typography.titleMedium)
-        Text("Used for spoken translations in every language.", style = MaterialTheme.typography.bodySmall)
-        // selectableGroup + selectable: the whole row is the tap target, and TalkBack reads it as one radio button.
-        Column(Modifier.selectableGroup()) {
-            for (option in Gender.entries) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = gender == option, role = Role.RadioButton) { settings.setVoiceGender(option) }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = gender == option, onClick = null)
-                    Text(if (option == Gender.FEMALE) "Female" else "Male", modifier = Modifier.padding(start = 12.dp))
-                }
-            }
-        }
+        Text("My voice", style = MaterialTheme.typography.titleMedium)
+        Text("Speaks your words in the other person's language.", style = MaterialTheme.typography.bodySmall)
+        GenderChoice(myVoice, settings::setMyVoice)
+        Text("The other person's voice", style = MaterialTheme.typography.titleMedium)
+        Text("Speaks their words in your language.", style = MaterialTheme.typography.bodySmall)
+        GenderChoice(otherVoice, settings::setOtherVoice)
+        Text(
+            "Some languages have only one voice, which then speaks for both.",
+            style = MaterialTheme.typography.bodySmall,
+        )
 
         val speed by settings.speechSpeed.collectAsStateWithLifecycle()
-        VoiceTest(app.speaker, gender, speed)
+        VoiceTest(app.speaker, myVoice, speed)
 
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         val micTimeout by settings.micTimeoutSeconds.collectAsStateWithLifecycle()
@@ -153,6 +147,26 @@ private fun <T> Choice(choices: List<T>, selected: T, onSelect: (T) -> Unit, lab
                 shape = SegmentedButtonDefaults.itemShape(i, choices.size),
                 icon = {},
             ) { Text(label(value), maxLines = 1) }
+        }
+    }
+}
+
+/** Female or Male, as radio buttons. */
+@Composable
+private fun GenderChoice(selected: Gender, onSelect: (Gender) -> Unit) {
+    // selectableGroup + selectable: the whole row is the tap target, and TalkBack reads it as one radio button.
+    Column(Modifier.selectableGroup()) {
+        for (option in Gender.entries) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = selected == option, role = Role.RadioButton) { onSelect(option) }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = selected == option, onClick = null)
+                Text(if (option == Gender.FEMALE) "Female" else "Male", modifier = Modifier.padding(start = 12.dp))
+            }
         }
     }
 }

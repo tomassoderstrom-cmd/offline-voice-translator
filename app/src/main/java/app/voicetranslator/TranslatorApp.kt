@@ -7,6 +7,7 @@ import app.voicetranslator.pipeline.Side
 import kotlinx.coroutines.MainScope
 import app.voicetranslator.packs.PackManager
 import app.voicetranslator.audio.MicRecorder
+import app.voicetranslator.pipeline.AsrFiles
 import app.voicetranslator.pipeline.BergamotEngine
 import app.voicetranslator.pipeline.Listener
 import app.voicetranslator.pipeline.SentenceAsrEngine
@@ -47,10 +48,11 @@ class TranslatorApp : Application() {
             translator = translator,
             output = speaker,
             audioSource = { mic.frames() },
-            gender = { settings.voiceGender.value },
+            gender = { side -> if (side == Side.NEAR) settings.myVoice.value else settings.otherVoice.value },
             speed = { settings.speechSpeed.value },
             pauseSeconds = { settings.pauseSeconds.value },
             autoDetect = { settings.autoDetect.value },
+            canHear = { AsrFiles.canHear(packManager.packsDir, it) },
             silenceTimeoutSeconds = { settings.micTimeoutSeconds.value },
             scope = MainScope(),
         )

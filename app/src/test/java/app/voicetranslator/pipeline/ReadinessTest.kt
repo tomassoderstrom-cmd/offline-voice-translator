@@ -63,7 +63,7 @@ class ReadinessTest {
     }
 
     private fun check(detection: Boolean = false) =
-        findMissingPack(packsDir, installed, listOf("en", "es"), Gender.FEMALE, detection)
+        findMissingPack(packsDir, installed, listOf("en", "es"), setOf(Gender.FEMALE), detection)
 
     private val englishWithDetector = english.copy(
         version = 4,

@@ -72,11 +72,17 @@ class ConversationPipeline(
     private val translator: TextTranslator,
     private val output: SpeechOutput,
     private val audioSource: () -> Flow<FloatArray>,
-    private val gender: () -> Gender,
+    /** The voice that speaks a side's words (Settings: each person picks their own). */
+    private val gender: (Side) -> Gender,
     private val speed: () -> Float = { 1f },
     /** How long a silence ends a sentence (Settings); only used here to log the timing. */
     private val pauseSeconds: () -> Float = { SileroPauseDetector.PAUSE_SECONDS },
     private val autoDetect: () -> Boolean = { false },
+    /**
+     * False for a language with no speech recognition (its speaker types, see [type]). The mic
+     * only ever listens for languages it can recognize.
+     */
+    private val canHear: (String) -> Boolean = { true },
     private val silenceTimeoutSeconds: () -> Int,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::nanoTime,
@@ -90,6 +96,32 @@ class ConversationPipeline(
 
     private var job: Job? = null
     private val requestedSide = MutableStateFlow<Side?>(null)
+
+    /** Typed sentences waiting to be translated, in order. */
+    private val typed = Channel<Pair<Side, String>>(Channel.UNLIMITED)
+
+    /**
+     * [side] typed [text] (a language without speech recognition, or anyone who prefers to).
+     * It is translated and spoken like a heard sentence. During a conversation it waits for
+     * a sentence being translated or spoken to finish; otherwise it starts the conversation,
+     * so the mic then listens for the answer.
+     */
+    fun type(side: Side, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        typed.trySend(side to t)
+        if (job?.isActive == true) return
+        requestedSide.value = null
+        _state.update { it.copy(notice = null) }
+        job = scope.launch { runConversation(side, audioSource) }
+    }
+
+    /** Who the mic should listen to when it is [side]'s turn: them, the other person, or nobody. */
+    private fun hearing(side: Side): Side? = when {
+        canHear(lang(side)) -> side
+        canHear(lang(side.other)) -> side.other
+        else -> null
+    }
 
     @Volatile private var muted = false
     /** The running conversation's mic audio, so the speaker's button can mark the end of a sentence. */
@@ -155,6 +187,7 @@ class ConversationPipeline(
 
     /** Turns the mic off and stops any speech. The history stays. */
     fun stop() {
+        while (typed.tryReceive().isSuccess) Unit // typed but not yet translated: dropped with the rest
         job?.cancel()
     }
 
@@ -200,19 +233,29 @@ class ConversationPipeline(
         val far = pair.getValue(Side.FAR)
         // Free a previous language first, so two languages' models are never in memory with a third.
         setOf(near, far).let { input.keepOnly(it); translator.keepOnly(it); output.keepOnly(it) }
-        for (l in listOf(near, far)) input.preload(l)
-        if (autoDetect()) input.preloadDetection()
+        val heard = listOf(near, far).filter(canHear)
+        for (l in heard) input.preload(l)
+        if (autoDetect() && heard.size > 1) input.preloadDetection()
         translator.preload(near, far)
         translator.preload(far, near)
-        for (l in listOf(near, far)) output.preload(l, gender())
+        // Each side's words are spoken in the other side's language, in the speaker's own voice.
+        for (s in Side.entries) output.preload(pair.getValue(s.other), gender(s))
         loadedFor = pair
         log("conversation loaded $near+$far in ${(clock() - t) / 1_000_000}ms")
     }
 
     private sealed interface Outcome {
         /** [side] is whose language the sentence was heard in. */
-        data class Said(val side: Side, val text: String, val finishMillis: Long, val byButton: Boolean = false) : Outcome
+        data class Said(
+            val side: Side,
+            val text: String,
+            val finishMillis: Long,
+            val byButton: Boolean = false,
+            val typed: Boolean = false,
+        ) : Outcome
         data class Switched(val side: Side) : Outcome
+        /** Someone typed a sentence while the mic was listening. */
+        data class Typed(val side: Side, val text: String) : Outcome
         data object TimedOut : Outcome
         data object MicEnded : Outcome
         data class Done<T>(val value: T) : Outcome
@@ -223,7 +266,10 @@ class ConversationPipeline(
         // never builds up a backlog.
         val mic = Channel<FloatArray>(capacity = 50, onBufferOverflow = BufferOverflow.DROP_OLDEST)
         currentMic = mic
+        // No mic at all when neither language can be recognized: both people type.
+        val anyHeard = Side.entries.any { canHear(lang(it)) }
         val micJob = launch {
+            if (!anyHeard) return@launch
             source().collect { chunk ->
                 if (!muted && clock() >= unmuteAtNanos) mic.trySend(chunk)
             }
@@ -233,13 +279,30 @@ class ConversationPipeline(
         var forced = false // a tap mid-conversation: this side's language, without detection
         try {
             while (isActive) {
+                // A typed sentence goes first; while it is translated and spoken, others wait.
+                typed.tryReceive().getOrNull()?.let { (who, text) ->
+                    side = translateAndSpeak(who, Outcome.Said(who, text, 0, byButton = true, typed = true))
+                    forced = false
+                    continue
+                }
+                val listenTo = hearing(side)
+                if (listenTo == null) {
+                    _state.update { it.copy(phase = Phase.LISTENING, listeningTo = null, partial = "", partialTranslation = "") }
+                    val (who, text) = typed.receive()
+                    side = translateAndSpeak(who, Outcome.Said(who, text, 0, byButton = true, typed = true))
+                    continue
+                }
+                side = listenTo
                 // Audio from before this turn (e.g. the end of the last one) is not for this listener.
                 while (mic.tryReceive().isSuccess) Unit
                 _state.update { it.copy(phase = Phase.LISTENING, listeningTo = side, partial = "", partialTranslation = "") }
 
                 val detect = autoDetect() && !forced
                 forced = false
-                when (val heard = orSwitch { listenTurn(side, mic, detect) }) {
+                when (val heard = orSwitch(typedToo = true) { listenTurn(side, mic, detect) }) {
+                    is Outcome.Typed -> {
+                        side = translateAndSpeak(heard.side, Outcome.Said(heard.side, heard.text, 0, byButton = true, typed = true))
+                    }
                     is Outcome.Switched -> {
                         side = heard.side
                         forced = true
@@ -268,7 +331,8 @@ class ConversationPipeline(
         var liveJob: Job? = null
         var lastLive = 0L
         var result: Outcome = Outcome.MicEnded
-        val among = if (detect) listOf(lang(Side.NEAR), lang(Side.FAR)) else emptyList()
+        // Only languages it can recognize; with one of them there is nothing to tell apart.
+        val among = listOf(lang(Side.NEAR), lang(Side.FAR)).filter(canHear).takeIf { detect && it.size > 1 }.orEmpty()
         val turn = launch {
             input.listen(lang(side), mic.receiveAsFlow(), silenceTimeoutSeconds(), among).collect { heard ->
                 val from = lang(speaker)
@@ -350,7 +414,7 @@ class ConversationPipeline(
         muted = true
         val spoken = try {
             orSwitch {
-                output.speak(translation, to, gender(), speed(), onFirstAudio = { tFirstAudio = clock() })
+                output.speak(translation, to, gender(side), speed(), onFirstAudio = { tFirstAudio = clock() })
                 Outcome.Done(Unit)
             }
         } finally {
@@ -368,7 +432,7 @@ class ConversationPipeline(
             log(
                 "turn $from->$to chars=${said.text.length} pause=${pauseMs}ms finish=${said.finishMillis}ms " +
                     "mt=${mt}ms ttsStart=${tts}ms endOfSpeechToAudio=${total}ms audibleAt=${tFirstAudio / 1_000_000}" +
-                    if (said.byButton) " byButton=true" else "",
+                    (if (said.byButton) " byButton=true" else "") + (if (said.typed) " typed=true" else ""),
             )
         }
         return if (spoken is Outcome.Switched) spoken.side else side.other
@@ -379,8 +443,11 @@ class ConversationPipeline(
         _state.update { it.copy(turns = it.turns + Turn(side, text, ""), partial = "", partialTranslation = "") }
     }
 
-    /** Runs [block] unless someone taps a side first; then cancels it and reports the switch. */
-    private suspend fun orSwitch(block: suspend () -> Outcome): Outcome = coroutineScope {
+    /**
+     * Runs [block] unless someone taps a side first; then cancels it and reports the switch.
+     * With [typedToo] (while listening), a typed sentence also cancels it.
+     */
+    private suspend fun orSwitch(typedToo: Boolean = false, block: suspend () -> Outcome): Outcome = coroutineScope {
         val work = async { block() }
         val tapped = async { requestedSide.filterNotNull().first() }
         select {
@@ -390,6 +457,13 @@ class ConversationPipeline(
                 work.cancel()
                 log("switch to ${lang(side)} by tap")
                 Outcome.Switched(side)
+            }
+            if (typedToo) {
+                typed.onReceive { (side, text) ->
+                    work.cancel()
+                    tapped.cancel()
+                    Outcome.Typed(side, text)
+                }
             }
         }
     }

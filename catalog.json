@@ -427,35 +427,12 @@
     {
       "lang": "sv",
       "name": "Svenska",
-      "version": 1,
+      "version": 2,
       "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
       "components": {
-        "asr": [
-          {
-            "name": "encoder.int8.onnx",
-            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/encoder.int8.onnx",
-            "sha256": "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
-            "bytes": 652282294
-          },
-          {
-            "name": "decoder.int8.onnx",
-            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/decoder.int8.onnx",
-            "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
-            "bytes": 11845274
-          },
-          {
-            "name": "joiner.int8.onnx",
-            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/joiner.int8.onnx",
-            "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
-            "bytes": 6355277
-          },
-          {
-            "name": "tokens.txt",
-            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/tokens.txt",
-            "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
-            "bytes": 93939
-          }
-        ],
         "mt_to_en": [
           {
             "name": "lex.50.50.sven.s2t.bin",
@@ -539,6 +516,1842 @@
           "speaker": 0
         }
       ]
+    },
+    {
+      "lang": "cs",
+      "name": "Čeština",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.csen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5041825d-9867-42aa-a7ed-633b23912956.bin",
+            "sha256": "eba6bd9575251525f1941640ea0b6527a06e72a46421579eafea04d635ee20a8",
+            "bytes": 4990588
+          },
+          {
+            "name": "model.csen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/23af171d-0de1-4d96-a495-c9aa5a0b503d.bin",
+            "sha256": "c815273b31074492eaab0ccd78d33d7ac16f94088707ab2492abaedcb9ee0b75",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.csen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/862ea69e-6c5e-4a6f-91a4-16d797f8c8aa.spm",
+            "sha256": "ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755",
+            "bytes": 815154
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.encs.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0b6ddbc2-b4cc-45a9-b2db-fe9369ad2064.bin",
+            "sha256": "699b9b59fe3acbcddf831380024b2e139f2cbe225dce96d59ade2b159318f58b",
+            "bytes": 3572436
+          },
+          {
+            "name": "model.encs.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6dc79644-4994-4816-8d12-418b11df69ff.bin",
+            "sha256": "1d7855f91c3e2b8ef79fbea62707d46ceb8a1ad01834ef6dd500f32a7006cc2c",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.encs.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/008ef5e3-4ba0-4d97-9dd6-5898c7348e28.spm",
+            "sha256": "ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755",
+            "bytes": 815154
+          }
+        ],
+        "voice_jirka": [
+          {
+            "name": "cs_CZ-jirka-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/cs_CZ-jirka-medium.onnx",
+            "sha256": "d41a2b0a0d488c5796b8eed3403155ee0556b7642268111f655334df97e918b8",
+            "bytes": 63201422
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-cs_CZ-jirka-medium/resolve/14061e2f0c1b212be50bc32445e77b490c041ef4/tokens.txt",
+            "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a",
+            "bytes": 954
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_jirka",
+          "model": "cs_CZ-jirka-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "da",
+      "name": "Dansk",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.daen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f5eb2acc-9170-4ad6-9251-019dc107692a.bin",
+            "sha256": "e5f50fba646e0d3cedf2957575aa84c3bdca6798ce32ccd63c956fc043d774a3",
+            "bytes": 4489412
+          },
+          {
+            "name": "model.daen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/80b27539-da6a-4e69-90b5-138975866a2d.bin",
+            "sha256": "2c1ace24220c905404bbb1de14bfeda8a391ef8d6c56f3b193a9d3e340d99b12",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.daen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/492756d4-6932-4465-9ebf-dd402fb2e487.spm",
+            "sha256": "b9392fcd9c53b802628d33a160f6eb52ca3d25a07ec9e015ab93b6bd5c7e8033",
+            "bytes": 796018
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enda.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3ef0b3ec-7989-47b3-affb-7098159745a0.bin",
+            "sha256": "d183786cae59a5df06d5b00c58e3ec2a5791d302240a65540fc6a1da2b66eada",
+            "bytes": 3864788
+          },
+          {
+            "name": "model.enda.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b832f3bb-5961-4c78-93de-509b9c750abe.bin",
+            "sha256": "0157ed1162dd5a7a0fc6a3cc86014ec21cb47a8febf77164df24d8921270bb29",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enda.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8dbcff2f-5e41-4163-adc5-5e5caea9b675.spm",
+            "sha256": "b06349522bf053e4a6f01efc4d1450e4fe35717a938a82831988c087229c9619",
+            "bytes": 795349
+          }
+        ],
+        "voice_talesyntese": [
+          {
+            "name": "da_DK-talesyntese-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-da_DK-talesyntese-medium/resolve/f2c1614417beec702b8cb3d28b10ae0bf7a1af1c/da_DK-talesyntese-medium.onnx",
+            "sha256": "516ef8c4b8104610598bef078114437092d482c36f00e72b0b9b358d8db0916e",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-da_DK-talesyntese-medium/resolve/f2c1614417beec702b8cb3d28b10ae0bf7a1af1c/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_talesyntese",
+          "model": "da_DK-talesyntese-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "el",
+      "name": "Ελληνικά",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.elen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2a3b9057-540f-480b-934f-60e0833f0b87.bin",
+            "sha256": "2c969b069b3d230feddd17db2d74eb658a9b33b960d2d40adbca5496c9784e85",
+            "bytes": 4295860
+          },
+          {
+            "name": "model.elen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/027aaa60-3ef8-437d-a9d2-fb6b801e72a4.bin",
+            "sha256": "0a43c3716156061494d995d0c88113e789f8d919e0c88a15bc1ad360e0482a8c",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.elen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/423d004f-9f48-46a0-b320-1d8456cbdc63.spm",
+            "sha256": "e1a1298cc2cf3968f3d7cc3b36bc463a4e1bf154272e8fb2f15142b54edc4349",
+            "bytes": 894960
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enel.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/73568803-85e3-423a-8fb8-7f755a6ffed2.bin",
+            "sha256": "c2acd9241eb8a1e5b13a43efa5723628839d6e3b3dc7b93e2f20990a6ab81e24",
+            "bytes": 2856724
+          },
+          {
+            "name": "model.enel.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/26dead91-e46c-442c-85d0-a6fe13fad55a.bin",
+            "sha256": "724b358d399c6b23444de36d76e9e2630c7024c29d9e617323b820a11631535a",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enel.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/79a76f88-a4c4-4b1d-b726-15c6a60bebcc.spm",
+            "sha256": "0ffc5569d7f400f03539c5fc3e28ff35f1d0381eba0ec866c44aef0c26f3ce5e",
+            "bytes": 896168
+          }
+        ],
+        "voice_rapunzelina": [
+          {
+            "name": "el_GR-rapunzelina-low.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-el_GR-rapunzelina-low/resolve/b16a9198ecb66e5361f3d0c01a181afa0ea28fff/el_GR-rapunzelina-low.onnx",
+            "sha256": "5aaa1b1ea2c94e90eed2f0f7f12989df22fa2e1c3b2d781b15e93c210943c20a",
+            "bytes": 63104667
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-el_GR-rapunzelina-low/resolve/b16a9198ecb66e5361f3d0c01a181afa0ea28fff/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_rapunzelina",
+          "model": "el_GR-rapunzelina-low.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "fi",
+      "name": "Suomi",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.fien.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/285fa313-3daa-4117-b6fe-4246295fddab.bin",
+            "sha256": "8bad431e07b062ba47f363b76e4656cc743fd608316d8a4830a4315e44ac9abb",
+            "bytes": 5195132
+          },
+          {
+            "name": "model.fien.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/53159619-d082-4a0a-95c3-48b5765bee9b.bin",
+            "sha256": "e3887341f18bcc7787d9b59eb1229b56eefce18d49b7ebf1e62c55d65a377321",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.fien.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/473d4127-c4ad-4e55-8263-15be0bb60985.spm",
+            "sha256": "6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246",
+            "bytes": 818770
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enfi.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a32029c0-5216-49a3-ba89-8f48c29e7188.bin",
+            "sha256": "26e95a87f87e4b0fa9a35524cf9fea691204504453877ba4ac81ccc66af1488c",
+            "bytes": 3490092
+          },
+          {
+            "name": "model.enfi.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b23aac5b-1f93-407d-be1a-aff19bcd86b4.bin",
+            "sha256": "88b0caa4cc6980d632801cb2b1950748f1dc43ad2ac83678917ad86c720b5cdd",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enfi.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f98de766-1b61-4245-83f3-0d300232ebe4.spm",
+            "sha256": "6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246",
+            "bytes": 818770
+          }
+        ],
+        "voice_harri": [
+          {
+            "name": "fi_FI-harri-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fi_FI-harri-medium/resolve/6c1264e0997582ccdd6c54de1e22698d460c40ea/fi_FI-harri-medium.onnx",
+            "sha256": "0f57368660befcb6a1c2d25547cff9fcd1fdc2edb3241676f0117c09ecb8e9b6",
+            "bytes": 63201422
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fi_FI-harri-medium/resolve/6c1264e0997582ccdd6c54de1e22698d460c40ea/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_harri",
+          "model": "fi_FI-harri-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "hu",
+      "name": "Magyar",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.huen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143508--2f3354f5-989b-496a-8d6b-96d9271675d6--33a0d936-739f-4b6b-a9a0-21d998639efd.bin",
+            "sha256": "9d701f7b9c7472ff0a02154983d67136ef50052b5955fbf32ced0eb8377d235c",
+            "bytes": 4847184
+          },
+          {
+            "name": "model.huen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143505--c63620be-c458-447d-8b75-1058b05837e9--1d4991e8-28d8-461e-bd3c-113346031961.bin",
+            "sha256": "477d9ff69eaaf692e9c87b5bad681748f56da2f81b0dd393665c90f5d6f7d55e",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.huen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143459--515afde6-549a-4d16-832b-8175323fa6aa--125e236b-decd-4454-b58c-6003fdcf2c09.spm",
+            "sha256": "77f61965a24b93eef9805d32049791b05fdc351ec4b3dfb938995f947390149c",
+            "bytes": 832895
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enhu.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143554--213b291c-d628-4fed-a285-0331287508ef--ed861d94-a183-4994-9db7-32eb890e797d.bin",
+            "sha256": "b1c9763567bfa24082fee43a9c4cc05b8ceada949fa52f6686b11f70ce481238",
+            "bytes": 3419024
+          },
+          {
+            "name": "model.enhu.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143551--daed5bc9-2f4d-42c9-9762-4fbedec7ca80--a6957748-3ebd-4d43-82c0-ab7e7ad3e67d.bin",
+            "sha256": "0c42f56edca74b3f732a74c64553c47d0005b50cf095f43024601985fab5d461",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enhu.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260831143546--2ab0221b-e8b4-4784-a6bd-ee4ae4344c35--d6f29656-f614-49c1-ad8d-75076a588832.spm",
+            "sha256": "8c3038afc15c5a3f7bb3c6fc4c4962907632b6f6d0ce7444974504bef19ef57b",
+            "bytes": 832855
+          }
+        ],
+        "voice_anna": [
+          {
+            "name": "hu_HU-anna-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hu_HU-anna-medium/resolve/dec1dc1120c96916b49c71e3ac199e83beee341a/hu_HU-anna-medium.onnx",
+            "sha256": "33ec97c272e650e528fb164939bc782517f50c0f0fd3c3ef9235d5b98300c67c",
+            "bytes": 63201424
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hu_HU-anna-medium/resolve/dec1dc1120c96916b49c71e3ac199e83beee341a/tokens.txt",
+            "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a",
+            "bytes": 954
+          }
+        ],
+        "voice_imre": [
+          {
+            "name": "hu_HU-imre-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hu_HU-imre-medium/resolve/ce29439977c5700c7694b78b787a46e8fafbab8d/hu_HU-imre-medium.onnx",
+            "sha256": "4f242eb3c6cc5c5183fa457a734d434ed359b65b707827884a416fb071ffc06c",
+            "bytes": 63201424
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hu_HU-imre-medium/resolve/ce29439977c5700c7694b78b787a46e8fafbab8d/tokens.txt",
+            "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a",
+            "bytes": 954
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_anna",
+          "model": "hu_HU-anna-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_imre",
+          "model": "hu_HU-imre-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "it",
+      "name": "Italiano",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.iten.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/122ac310-0f7b-40d5-b49d-bcee81077c85.bin",
+            "sha256": "0700d6d70b30490e68ff9deca0b45b80310745b491855bde3a13e1692d0cbce1",
+            "bytes": 4713616
+          },
+          {
+            "name": "model.iten.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a6e3de84-6612-4546-a4ef-b658ee23ca08.bin",
+            "sha256": "21b70978ce2f3b4da7a06b5de86a09abe3acd30b9eee1b2ebb3582b9bad790bf",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.iten.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/51b5a437-9daa-481e-a9bc-311f2b3f490c.spm",
+            "sha256": "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5",
+            "bytes": 812724
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enit.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3730ff60-2291-4c87-888d-2dc4593b20db.bin",
+            "sha256": "8b21914804625b2777dae7fdb636eb78f02a3eb8b7bceaa50f29ac740961da93",
+            "bytes": 4133192
+          },
+          {
+            "name": "model.enit.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/29ae0d70-5e37-49e8-8da6-3e2c58da61d1.bin",
+            "sha256": "248f47568788ecc351da7e5e07064d4153b4f71e011364ae2c931ffeec4d1cc2",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enit.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d9d5ffa9-b919-4491-9ab6-3dec34459768.spm",
+            "sha256": "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5",
+            "bytes": 812724
+          }
+        ],
+        "voice_paola": [
+          {
+            "name": "it_IT-paola-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-it_IT-paola-medium/resolve/b2d11ae8ce81120ba05f39fb43ecbff2d6d634ea/it_IT-paola-medium.onnx",
+            "sha256": "cbe315465f8a0be7db8b40f922fe906cf202996b0e15d388c540e9ac3d4b7fd7",
+            "bytes": 63511166
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-it_IT-paola-medium/resolve/b2d11ae8ce81120ba05f39fb43ecbff2d6d634ea/tokens.txt",
+            "sha256": "95064d2a5d6b029c6710f9c83062a4401cbcee9678e419f381ca3b18a690983d",
+            "bytes": 921
+          }
+        ],
+        "voice_riccardo": [
+          {
+            "name": "it_IT-riccardo-x_low.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-it_IT-riccardo-x_low/resolve/e951548ed9492b44509cdc22e31db407b3ee76b4/it_IT-riccardo-x_low.onnx",
+            "sha256": "9257d8a673115e996f29b6183a8f672008f2b8c537894a675addf347aa7e45b6",
+            "bytes": 28130919
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-it_IT-riccardo-x_low/resolve/e951548ed9492b44509cdc22e31db407b3ee76b4/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_paola",
+          "model": "it_IT-paola-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_riccardo",
+          "model": "it_IT-riccardo-x_low.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "lt",
+      "name": "Lietuvių",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.lten.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0904ba86-3d64-4fc3-bc0b-89bc13fdcb03.bin",
+            "sha256": "f687821f4074063031b7857bd61232b4ef520f3cbac5a80d59993b27bf10a032",
+            "bytes": 4724124
+          },
+          {
+            "name": "model.lten.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6f262eca-064a-4e8e-bf19-e781ebed1edf.bin",
+            "sha256": "0aa4571ede6f68db2f14d2662875b4d2e6323aeccd75e3b4377ab9072a22db70",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.lten.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e2896132-a89e-4668-a9a8-1242a04c7a32.spm",
+            "sha256": "df3c6b7e9aa74ab4cce9f4ec73a44aac80be05fcd41ae55198a92c07c5ee3109",
+            "bytes": 807623
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enlt.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20a0b36e-ed89-40fd-be51-b1badb85100c.bin",
+            "sha256": "5972c834218c7beea241dc8fe77c2e577a8d8b4eb3d3dc286d10ad890c64d374",
+            "bytes": 3421640
+          },
+          {
+            "name": "model.enlt.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/15cfcaf2-881d-4b3e-94de-7b508c001c7e.bin",
+            "sha256": "d27c676d9d761c2abfffec83956e32b2923f3f745b56acdbd84c49d888cdc94e",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enlt.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/72ab709b-d7ed-432e-9104-4424bbd2da2e.spm",
+            "sha256": "5d38fe70ff4a50368af756b715b69519c9ee064c27cbceeabc90d4e1a10f25a8",
+            "bytes": 806827
+          }
+        ],
+        "voice_reginute1": [
+          {
+            "name": "lt_LT-reginute1-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-lt_LT-reginute1-medium/resolve/059263515259dfd35b3ffbc83ef9dd14e10bb392/lt_LT-reginute1-medium.onnx",
+            "sha256": "5e68d44dff5920f6b2400bb6773908e7854488395fab104ea6074455567e2f3c",
+            "bytes": 63516211
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-lt_LT-reginute1-medium/resolve/059263515259dfd35b3ffbc83ef9dd14e10bb392/tokens.txt",
+            "sha256": "7d68702d4229c0813cbeaa680b848252364180242eb751b58f89165b21b345af",
+            "bytes": 975
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_reginute1",
+          "model": "lt_LT-reginute1-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "lv",
+      "name": "Latviešu",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.lven.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b6c1f16d-1118-4e74-93c5-74dba239fdbe.bin",
+            "sha256": "dff852d317f80169899e2e1132277cf922fa7a117b060e09a14dd19c0e1a02b8",
+            "bytes": 4214476
+          },
+          {
+            "name": "model.lven.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31ed537d-a1af-41c6-86c1-559a6ca39c3d.bin",
+            "sha256": "7a96dd363ae9b4485aa254ddbff042223a565a20bfe5ba0ba29b94d8ded0406a",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.lven.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/25768d10-79e1-438c-86c9-255a69f42d73.spm",
+            "sha256": "585a265757c071f5694d1bb7e65b73f38b1d065a62cda61510fa6c54fb87d2c9",
+            "bytes": 815278
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enlv.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a53e1550-53ca-42ed-9c43-a9938ff1d16c.bin",
+            "sha256": "d54b9bc278558444c5c25df5ae7339b73eee55cf79705f19fec672b6d55d959c",
+            "bytes": 3359096
+          },
+          {
+            "name": "model.enlv.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/658c63b1-d9b4-45dc-b250-47f9c33c8455.bin",
+            "sha256": "715f9f444dffa0b39e71955c28bffd30afa4cc8300a192ec8fabb766cc5ba11d",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enlv.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/da291a80-d6f6-4511-a5ed-1c78f27e2650.spm",
+            "sha256": "63146b49ce46ba1283b6956e38efdd4899d1a409cad9d2b6a06cbd4e32ca0808",
+            "bytes": 816287
+          }
+        ],
+        "voice_aivars": [
+          {
+            "name": "lv_LV-aivars-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-lv_LV-aivars-medium/resolve/5dabfb0558f9b4046598c9d50599e6004a9544c6/lv_LV-aivars-medium.onnx",
+            "sha256": "a85a008f63feb962cd6631415ad2aa98bb1861cdf5971fc13b8f45d5a3ff366d",
+            "bytes": 63511166
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-lv_LV-aivars-medium/resolve/5dabfb0558f9b4046598c9d50599e6004a9544c6/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_aivars",
+          "model": "lv_LV-aivars-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "nl",
+      "name": "Nederlands",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.nlen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/42bce52f-f0bf-4771-82d9-507af6aed9db.bin",
+            "sha256": "811ac8f9dcbd12706e2d73a7057a7bbe6b9f0607d15170ffe9439977e8229b41",
+            "bytes": 4862412
+          },
+          {
+            "name": "model.nlen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/71841772-36c8-483a-a3a2-4564aa55aa7d.bin",
+            "sha256": "ff987741ff15a5d94fff16cbef28f2b0a85a6e9547d982fad60ac09d16d11270",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.nlen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/fdbc9d1b-0246-4405-a57f-28fd41b734f7.spm",
+            "sha256": "c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56",
+            "bytes": 807708
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.ennl.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c1f02d64-5e29-4181-b85a-0f70a9ac1c70.bin",
+            "sha256": "bb4922718f8ca6d746ad090c0a88110a664dc050ee3f311bce33698b4e1679e9",
+            "bytes": 4030624
+          },
+          {
+            "name": "model.ennl.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f0f9326d-b77a-4c9f-92ac-2c9bc62e16bc.bin",
+            "sha256": "7e8402da61972dc2fdcf7147c7f1e12f7916a6d9349514ee7a731288357575a9",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.ennl.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/aea15ce7-3431-4186-b922-29b3f5d687ee.spm",
+            "sha256": "c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56",
+            "bytes": 807708
+          }
+        ],
+        "voice_nathalie": [
+          {
+            "name": "nl_BE-nathalie-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/nl_BE-nathalie-medium.onnx",
+            "sha256": "d6901ce5548dc4ca2d7f42fd5e53647fdd790b5b6a4350aa8b4e24adc3e903dc",
+            "bytes": 63201420
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-nl_BE-nathalie-medium/resolve/1356793b677b4effa325817d758902c88d775709/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ],
+        "voice_rdh": [
+          {
+            "name": "nl_BE-rdh-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-nl_BE-rdh-medium/resolve/6e4aa36cc18a29bd5b72786dc52eee9fb49bc26a/nl_BE-rdh-medium.onnx",
+            "sha256": "45260062e54e44270d6e3b57c082b3d0d7085e4b542fa2909cf212ffad4b73a0",
+            "bytes": 63104652
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-nl_BE-rdh-medium/resolve/6e4aa36cc18a29bd5b72786dc52eee9fb49bc26a/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_nathalie",
+          "model": "nl_BE-nathalie-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_rdh",
+          "model": "nl_BE-rdh-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "pl",
+      "name": "Polski",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.plen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9a072be8-d900-4062-a2ab-c53c8eb8e619.bin",
+            "sha256": "b295dfefa7022a62e105276e8c39fdfd67bffe588f4fd78583edd4e04ee0cb3b",
+            "bytes": 4964208
+          },
+          {
+            "name": "model.plen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/dd8a7ab8-b12f-4ad4-8827-0922510df232.bin",
+            "sha256": "06dbab3baa3bbceab746bc6a3bba807878f38536382c03acddf59d3edf3b5d94",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.plen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/47b0f4cd-7d3c-4cf5-b7b4-0aecfbdc51f6.spm",
+            "sha256": "2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85",
+            "bytes": 821612
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enpl.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/12451e17-4901-4327-b78d-903e9ff7529d.bin",
+            "sha256": "d7d7b364673f633763c9f8f2e8ee9c7a184e92f4086e8b84abe870a2a8dbe5d5",
+            "bytes": 3540052
+          },
+          {
+            "name": "model.enpl.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/640bd7ef-a977-417f-903c-00b5217cb7de.bin",
+            "sha256": "b0b59716bcc8f46b8dc6ab5c32a2732acaad42a5a6d9ae9b472526a1bb0d71d4",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enpl.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/dd8a3019-bd2f-405e-b95d-0cce7a29be2d.spm",
+            "sha256": "2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85",
+            "bytes": 821612
+          }
+        ],
+        "voice_gosia": [
+          {
+            "name": "pl_PL-gosia-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/pl_PL-gosia-medium.onnx",
+            "sha256": "6e02e04a26ff2a96fe5780dad58df0d5249177ba96a6bbe1fe2ba5a6714d17e4",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pl_PL-gosia-medium/resolve/bdee685fb766e9f9c97caa75094f9a3d13441521/tokens.txt",
+            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+            "bytes": 907
+          }
+        ],
+        "voice_darkman": [
+          {
+            "name": "pl_PL-darkman-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pl_PL-darkman-medium/resolve/2a1dfbd2449c2a19bf794f3977bb5088a83c3cce/pl_PL-darkman-medium.onnx",
+            "sha256": "fe8df9888ce02d985472355b3cad5fa2267c8bffa7c09438029bb16d07060adc",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pl_PL-darkman-medium/resolve/2a1dfbd2449c2a19bf794f3977bb5088a83c3cce/tokens.txt",
+            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+            "bytes": 907
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_gosia",
+          "model": "pl_PL-gosia-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_darkman",
+          "model": "pl_PL-darkman-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "pt",
+      "name": "Português",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.pten.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3a6531f9-2ab9-4164-852e-29d5242ceeaa.bin",
+            "sha256": "2685d8b6530be92a4db4cc61f15a097eb114552be15cb6c1699e9d2d99d24470",
+            "bytes": 4634492
+          },
+          {
+            "name": "model.pten.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6a2cb71f-cf08-431a-a4a2-22e450750408.bin",
+            "sha256": "7b854f1ec5a485dd33efd7c1bc01dd7d5a57f566957c5e47722af333f0ce9157",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.pten.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9f79e7dc-18ca-4ee7-ad79-2935e46b7d9a.spm",
+            "sha256": "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def",
+            "bytes": 816726
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enpt.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/c4192576-e76a-4edc-9346-1f90af10f6ae.bin",
+            "sha256": "ccb4c31c9e1899d77a200e71a86958e6ef6c8649627d0bbf3f873b57d9f236bd",
+            "bytes": 3970340
+          },
+          {
+            "name": "model.enpt.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/357d1004-e004-4f93-bbb5-b6b90641e9b4.bin",
+            "sha256": "07892fd2544ee79dcb643615d8f2debb9793fae16842e87c328e27a3dd26a770",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enpt.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e5688e52-a5c1-458b-9dbb-459fdcec0b7d.spm",
+            "sha256": "d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def",
+            "bytes": 816726
+          }
+        ],
+        "voice_faber": [
+          {
+            "name": "pt_BR-faber-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/pt_BR-faber-medium.onnx",
+            "sha256": "39fb6b580d6d40a3230b7a9d0851d282074537b9694892b5b3cd90ff87c6cbb3",
+            "bytes": 63201428
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-pt_BR-faber-medium/resolve/4f385076a8f9d5bc7b4cd9fea4dc77e6e8ca8167/tokens.txt",
+            "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36",
+            "bytes": 907
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_faber",
+          "model": "pt_BR-faber-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "ro",
+      "name": "Română",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.roen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6661bfc3-fd0e-47ae-ab65-4c19adaa5ab0.bin",
+            "sha256": "d242745eadff6f345784fccf1d58046061501b28c8190ba5912a9da5f056cd2f",
+            "bytes": 4691708
+          },
+          {
+            "name": "model.roen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5e717d94-7c4e-4fd6-af34-63e3c29682af.bin",
+            "sha256": "e7542557fc6dbafacddae7b48e67fcdb07bd67b3fb55a76139edf366eca5dbdb",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.roen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6cfea415-f0ff-47d7-ac93-5450bc92f0aa.spm",
+            "sha256": "2a690fbcd1b79bc9b99c43d582252720e0900245c82ecc813c8eb05cf063fd0c",
+            "bytes": 800832
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enro.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0b9db082-327d-4ab0-bad6-17e7631ec163.bin",
+            "sha256": "508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81",
+            "bytes": 3739880
+          },
+          {
+            "name": "model.enro.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f12620b2-d705-4d7a-82e0-e16f0aa29d74.bin",
+            "sha256": "aa98c415e5beb1c5ee2f7d2508a3bbba949be223d7d9e5e1788ad0ae8598dda5",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enro.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/41f055b0-76a8-4dae-a18c-44d8c1293bf0.spm",
+            "sha256": "d89eedf6cbbcb30d7ed4b0b092189196ac2b010ec0c3ede33a6676b17ea1c95e",
+            "bytes": 801522
+          }
+        ],
+        "voice_mihai": [
+          {
+            "name": "ro_RO-mihai-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/ro_RO-mihai-medium.onnx",
+            "sha256": "bbeedb8a14a28a089c5bc47e689dc6053c6190abbd00d591033de0f4ed6eae8b",
+            "bytes": 63201423
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ro_RO-mihai-medium/resolve/b7955c4f2151846c863e197689ec2bcb74b1de8d/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_mihai",
+          "model": "ro_RO-mihai-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "sk",
+      "name": "Slovenčina",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.sken.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0bd69a2c-39d7-488a-b9e0-38a37a6f9d75.bin",
+            "sha256": "18577a7ded6b9957c948f2a384683f7ce09def42336c8141eee7ba86b79e2c8e",
+            "bytes": 4913324
+          },
+          {
+            "name": "model.sken.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/280f0757-15d3-48a4-a67f-4af2d3f6c963.bin",
+            "sha256": "1686f94838ace314719e945606a09a66dafd40847dd3fd352ad3f7a969aac62f",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.sken.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9082a61c-aaf0-4c44-a8df-1388c5d2de5d.spm",
+            "sha256": "7d25655bd15f34d77db5d2cb96a51c7943c5528f37f83b677a09bb0ea4e4f59b",
+            "bytes": 808082
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.ensk.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f6894c37-5ceb-4f57-82f3-9fa8ece22eaa.bin",
+            "sha256": "f3d1aec4ee5246d6a6ee5dc7ed4c6b18f6071c7baca69bf1344aef675b95515d",
+            "bytes": 3356348
+          },
+          {
+            "name": "model.ensk.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/12877c48-8898-4f14-bae8-ef4cf35a54c8.bin",
+            "sha256": "e33af359fd58c8958104b1b74b3ea302800ccba2f125c1629e09d7f9dd9a3804",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.ensk.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/eabd7f47-1ca3-45a4-b04d-45b9a3e05ec0.spm",
+            "sha256": "cfa6a9e601d74686b117f041eb1ad9de94c34219110b67367d570a9e27026a46",
+            "bytes": 808888
+          }
+        ],
+        "voice_lili": [
+          {
+            "name": "sk_SK-lili-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-sk_SK-lili-medium/resolve/e24926b2960bdd9f471d40384adb33558b14e3b5/sk_SK-lili-medium.onnx",
+            "sha256": "4184b6990b4cd832ed7889abbeaff217d96cb1eb168c29231168b0d8c4848993",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-sk_SK-lili-medium/resolve/e24926b2960bdd9f471d40384adb33558b14e3b5/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_lili",
+          "model": "sk_SK-lili-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "sl",
+      "name": "Slovenščina",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.slen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/fdcff854-c547-423d-bc5a-147e1da06ad0.bin",
+            "sha256": "f456a49e437ccb4a547e4b51480e29c8b83f11e26a3713af35b078cd4dd255cc",
+            "bytes": 4320484
+          },
+          {
+            "name": "model.slen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/19d1f495-2dda-4dc1-829a-b463f38624ba.bin",
+            "sha256": "9d15df58b60048366de4f7b6e727157ffdaea3a0fd1c1759ce232b057e2f991c",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.slen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/696fd002-1716-48cc-adb8-b9dc5f08c2a7.spm",
+            "sha256": "54ed331d3435e2bdc5b02462180197b77631f466fc0e61897b5469449857dd2b",
+            "bytes": 803078
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.ensl.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2f02539c-c552-41ba-8ccc-a2c10372226f.bin",
+            "sha256": "2190798297bc12505f917189defcf451ab5bd2e815bc05df244dc291dc2ae63b",
+            "bytes": 3428300
+          },
+          {
+            "name": "model.ensl.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/610871e1-4cd4-4100-a755-a95b2d0a9d77.bin",
+            "sha256": "a34fc5cc2f52733f64e37f8512cf1ddc4723c08a7a1a59d01fc2b6e641fc2280",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.ensl.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/9e2de2b5-cfd8-4a7a-bb2b-59300824e168.spm",
+            "sha256": "7cd295383c46824c05a05db76b543d3595f2516537dd22b77190a45c8919224d",
+            "bytes": 803212
+          }
+        ],
+        "voice_artur": [
+          {
+            "name": "sl_SI-artur-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-sl_SI-artur-medium/resolve/6d8fe8757edf4d3481543621d645ab87fd09538b/sl_SI-artur-medium.onnx",
+            "sha256": "7e0c703d8cd2577e669e1dcb95d1cf47b06a8abfdd08c50890508d69f6528c70",
+            "bytes": 63200622
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-sl_SI-artur-medium/resolve/6d8fe8757edf4d3481543621d645ab87fd09538b/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_artur",
+          "model": "sl_SI-artur-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "uk",
+      "name": "Українська",
+      "version": 1,
+      "recognizer": "per_sentence",
+      "needs": [
+        "parakeet-v3"
+      ],
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.uken.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3e01a41b-9384-4bfc-98b9-031df4f9ee5e.bin",
+            "sha256": "32b5e0df493671a223cb5cb32430181cbb7fe6b5562c91dbc3d35410d37e5ff6",
+            "bytes": 3914120
+          },
+          {
+            "name": "model.uken.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/31e03e41-af47-4de2-9420-f6fd206e0114.bin",
+            "sha256": "2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.uken.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/3155c3f0-b486-40f3-bfdd-1b3b734cc171.spm",
+            "sha256": "8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0",
+            "bytes": 886410
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enuk.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e7b2fd05-abf2-4e30-a612-59bce8a6702c.bin",
+            "sha256": "dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87",
+            "bytes": 3054364
+          },
+          {
+            "name": "model.enuk.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6c69578a-1f77-44ce-993d-4d37c81e081e.bin",
+            "sha256": "ed8bb4a811e1c45a259e91052080d25e5c8b4e2df0e59cb1521c04a57855ef97",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enuk.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ffea5811-fcfe-486e-8812-6284bd33ee3a.spm",
+            "sha256": "4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45",
+            "bytes": 922077
+          }
+        ],
+        "voice_ukrainian_tts": [
+          {
+            "name": "uk_UA-ukrainian_tts-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-uk_UA-ukrainian_tts-medium/resolve/4fd40e3e9fc24f8d95cc4dec05fa2ad6bd749c62/uk_UA-ukrainian_tts-medium.onnx",
+            "sha256": "18d3c09ab8be906b240249e52178c089c4be9d1907b873d9066bfadcfef8d6ba",
+            "bytes": 76735793
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-uk_UA-ukrainian_tts-medium/resolve/4fd40e3e9fc24f8d95cc4dec05fa2ad6bd749c62/tokens.txt",
+            "sha256": "67a6c6b42c95340c3bd64dabcd74259bb12839ffcd5fe347700dcb2656e90d52",
+            "bytes": 273
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_ukrainian_tts",
+          "model": "uk_UA-ukrainian_tts-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_ukrainian_tts",
+          "model": "uk_UA-ukrainian_tts-medium.onnx",
+          "speaker": 1
+        }
+      ]
+    },
+    {
+      "lang": "ar",
+      "name": "العربية",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.aren.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/856e509e-56c6-4b05-ab20-acd66650eaf0.bin",
+            "sha256": "4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081",
+            "bytes": 4627200
+          },
+          {
+            "name": "model.aren.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d66f948a-452f-45d4-adc1-e9cb9acb8766.bin",
+            "sha256": "7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.aren.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2dc6ab68-1f3e-4149-9c7c-d3dc1e6f70c3.spm",
+            "sha256": "51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366",
+            "bytes": 860035
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enar.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d821aec4-485b-4747-b643-6e63cda5117d.bin",
+            "sha256": "2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61",
+            "bytes": 3139692
+          },
+          {
+            "name": "model.enar.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e282aa49-a77e-466e-b1b7-f98f34a9ea58.bin",
+            "sha256": "ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enar.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/793d9667-7929-4375-855d-96bbed2f113d.spm",
+            "sha256": "8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8",
+            "bytes": 863591
+          }
+        ],
+        "voice_kareem": [
+          {
+            "name": "ar_JO-kareem-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/d05103ccf42f2b625d36c406da2646edd95ea353/ar_JO-kareem-medium.onnx",
+            "sha256": "f942091e1fdb7221b289256cc2238295b5472d326029532f79bb84836380fe53",
+            "bytes": 63201421
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ar_JO-kareem-medium/resolve/d05103ccf42f2b625d36c406da2646edd95ea353/tokens.txt",
+            "sha256": "620e1aecf1a68fea3ba5850d137b0138fa2037c9b372dad13b95a2a215d0849a",
+            "bytes": 954
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_kareem",
+          "model": "ar_JO-kareem-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "ca",
+      "name": "Català",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.caen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/99f40b15-343d-4210-887a-7c4388156868.bin",
+            "sha256": "74880047539925630601d61aa6c29a0672046236ca6cf33eeaf6f6f6690e914e",
+            "bytes": 4359552
+          },
+          {
+            "name": "model.caen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/4b691a87-59f0-46e1-b609-fb6d687199f2.bin",
+            "sha256": "b7f9c70823052f60c257eb1c4eff893abea3648aa9d1c23c8774e1e5ef061434",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.caen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/2a2ebc69-f213-4c69-8721-80ef9e6bc2e9.spm",
+            "sha256": "6d22da90905873c2793d0805e34e5c27901b16e7e7a7a427696696f67dfe1f0e",
+            "bytes": 810273
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enca.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d2065bc0-e4bf-4810-a0cf-a0cd1163b3c0.bin",
+            "sha256": "8f2151a7fb75454f5167a8df8758ec02ab02c0302893851bad7caa6b729822fb",
+            "bytes": 4344092
+          },
+          {
+            "name": "model.enca.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/deeec29e-faaa-4273-bef6-2827edf193f6.bin",
+            "sha256": "735881c99ff303e55eb2e92a3b86762523d5dd1a4797b2574b851062051426ee",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enca.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6f3f4782-5c23-4f61-bcd5-3234441c59e6.spm",
+            "sha256": "64ebcb5f6cb5a954ced615e48a44a85e77a644e4910544014b299b8ee0fa1b1f",
+            "bytes": 810653
+          }
+        ],
+        "voice_upc_ona": [
+          {
+            "name": "ca_ES-upc_ona-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ca_ES-upc_ona-medium/resolve/814326c793214a358024edcf2d17e6de1acf0280/ca_ES-upc_ona-medium.onnx",
+            "sha256": "94d4f83d80dcbb145004731d4da4335c3e250d6826f6ccf77e125d7cbc2e74cb",
+            "bytes": 63201422
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ca_ES-upc_ona-medium/resolve/814326c793214a358024edcf2d17e6de1acf0280/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ],
+        "voice_upc_pau": [
+          {
+            "name": "ca_ES-upc_pau-x_low.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ca_ES-upc_pau-x_low/resolve/bf70919f4cf4ee9c56c8894295d5377c99114471/ca_ES-upc_pau-x_low.onnx",
+            "sha256": "8d1971e52e4dcacff40efe3aa758738c4658f7b52f56239d6bd9c41e9871d801",
+            "bytes": 28130919
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-ca_ES-upc_pau-x_low/resolve/bf70919f4cf4ee9c56c8894295d5377c99114471/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_upc_ona",
+          "model": "ca_ES-upc_ona-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_upc_pau",
+          "model": "ca_ES-upc_pau-x_low.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "fa",
+      "name": "فارسی",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.faen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/7b4ebd8f-771e-4324-86b4-17c6fb7d34fc.bin",
+            "sha256": "4828cb060bd4375f8aabb85fed39c18aca52b738838394546f2ddbf707a6f28e",
+            "bytes": 3896420
+          },
+          {
+            "name": "model.faen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f4aff749-de66-43df-864e-0593eb932a5a.bin",
+            "sha256": "aa326306c177e11129de5bfeba518abc499c0b6005492766748a9c9ea6f4c712",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.faen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b6d1420e-9622-4f1f-8997-6731d8a9fd73.spm",
+            "sha256": "bf36943053883d6c0fc98c2985f676a0a37042e796bad0e3df0a813d9d5393f4",
+            "bytes": 843153
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enfa.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8ec72d9b-f5b6-40bd-a23d-cedb2c757e92.bin",
+            "sha256": "8542e7fb2bfa3a11b89f8392b8adb0dbbf863cd34569488b7c4535a91c3ae6b4",
+            "bytes": 3631332
+          },
+          {
+            "name": "model.enfa.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8e412aee-68b4-46cd-aa00-1e7357db24c1.bin",
+            "sha256": "456ad3952bcc59d208c76baba4dcef340ee4239416bd760d6fec27f9a16228f8",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enfa.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/203a10f4-6885-49c2-89e3-e7a4f3e3e738.spm",
+            "sha256": "6435d3d9d766159fe192ab90892540b438ad7adb7ab4ea4049f68d0b4cdea3bd",
+            "bytes": 843133
+          }
+        ],
+        "voice_amir": [
+          {
+            "name": "fa_IR-amir-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fa_IR-amir-medium/resolve/e852208889c7cb924b8b43eace4e8bff847b13a1/fa_IR-amir-medium.onnx",
+            "sha256": "5a832803df099857d92cf7ec1e340c7ef6910433f089d9aca9ff1ebf9b7fa6c5",
+            "bytes": 63531507
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-fa_IR-amir-medium/resolve/e852208889c7cb924b8b43eace4e8bff847b13a1/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_amir",
+          "model": "fa_IR-amir-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "hi",
+      "name": "हिन्दी",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.hien.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/d5c8cc93-ccd8-4fc5-9739-1085b6ab25cd.bin",
+            "sha256": "e789be33dfdb639e98f5cf9eb01aa945ec3c882f68f3c8860389cf846f0112d8",
+            "bytes": 4605984
+          },
+          {
+            "name": "model.hien.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/fe8b6e35-403a-493d-996a-4842e86cf9b7.bin",
+            "sha256": "c82fd6ed3794b79fb9dde0718a22324502a408a9eca73497b5d0a4b8024ec6de",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.hien.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ab2371ea-810c-4dcb-bedf-35fb9e07696a.spm",
+            "sha256": "9cbc02094ac2ebd75211b3bb6789a9d6fa112ce3c08e897f1645f18b21fbab00",
+            "bytes": 925436
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enhi.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e69b3f71-49b1-4e61-83f5-2abf46666476.bin",
+            "sha256": "b473f6fe41cdb7c1dbeeb714fc50314feab77b0af2b2da6f7830ee14492dd847",
+            "bytes": 3504820
+          },
+          {
+            "name": "model.enhi.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/32ad63e2-0283-4c87-8fa8-d843c322c87b.bin",
+            "sha256": "18682fa6aa1c1b2f78a6fcbcb354755094d623e65436ef7821720c5213e11a49",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enhi.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/5d4cb145-1f61-4913-973f-d7643c06b917.spm",
+            "sha256": "8017cbf812bae400794c424699b89de90db06ac7a4ca67a420013a9f68b270c1",
+            "bytes": 925360
+          }
+        ],
+        "voice_priyamvada": [
+          {
+            "name": "hi_IN-priyamvada-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hi_IN-priyamvada-medium/resolve/ec05e05b3eae80817ea62258d13f4d42e46cd1c2/hi_IN-priyamvada-medium.onnx",
+            "sha256": "8871f3e07adb6ca490f8dbcd3956a8647c53c35b5d0a1c2a8d097b3bf721a31b",
+            "bytes": 63145178
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hi_IN-priyamvada-medium/resolve/ec05e05b3eae80817ea62258d13f4d42e46cd1c2/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ],
+        "voice_pratham": [
+          {
+            "name": "hi_IN-pratham-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hi_IN-pratham-medium/resolve/94517289ea9291e9a76ace527d8c34d6b170aa97/hi_IN-pratham-medium.onnx",
+            "sha256": "1d77908e8ab724c813c5cefaa48feadc9f2670ec5d145f83bade981c428740a0",
+            "bytes": 63145178
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-hi_IN-pratham-medium/resolve/94517289ea9291e9a76ace527d8c34d6b170aa97/tokens.txt",
+            "sha256": "ef3a7e4a8d1af0c9d4dc45aaae1a6242ebe24a7ed6f3d025a49eb29682784c6d",
+            "bytes": 940
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_priyamvada",
+          "model": "hi_IN-priyamvada-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_pratham",
+          "model": "hi_IN-pratham-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "id",
+      "name": "Bahasa Indonesia",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.iden.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b1ef3f20-d635-454f-8936-9d9d9dc52a95.bin",
+            "sha256": "7a543087d4e9c1fe2f6b6f735b5e31aeadab80235e734c0388278722042ee3a2",
+            "bytes": 4050348
+          },
+          {
+            "name": "model.iden.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/411195b7-3320-4390-87b8-47efed847e45.bin",
+            "sha256": "eeed3d8c2c78ec7011b31b2419e1d2dfdf2a7cc0ee0dbb1fcd164c934cb5d328",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.iden.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a166d34f-91f1-46aa-bd74-3f0698cade5d.spm",
+            "sha256": "a2dd1462abd17cccbbf3fefc562131f06b293f8ff6a5efad73ebb0176810d835",
+            "bytes": 772941
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enid.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/a9610c56-2593-4513-b4ac-954276327788.bin",
+            "sha256": "d37f72bcab6e7bc52fd223350f95521b5810bb2486a97275f86077988fced3f4",
+            "bytes": 3515428
+          },
+          {
+            "name": "model.enid.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0d494914-73de-49af-804a-a4bd443f0554.bin",
+            "sha256": "f81f13eef703a4e0650ffc3138a0f4bab7b6c8bfd173ef1b7bda68d16b8bc7e8",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.enid.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6c49d51b-167b-4bdc-aab8-2abe32105529.spm",
+            "sha256": "61bc7db24d3b6de638a02a280580a273fe0c942ecbe8a8204b2f81978211db22",
+            "bytes": 773211
+          }
+        ],
+        "voice_news_tts": [
+          {
+            "name": "id_ID-news_tts-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-id_ID-news_tts-medium/resolve/92e236bcdec557d138aaa96bea6944dfa856f4d4/id_ID-news_tts-medium.onnx",
+            "sha256": "3c2e55d7b8485b9c132383f07e6fc6807b54ed8d6f4a8f54d1d4d4740d2b54ff",
+            "bytes": 62946438
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-id_ID-news_tts-medium/resolve/92e236bcdec557d138aaa96bea6944dfa856f4d4/tokens.txt",
+            "sha256": "e8a50ae0c75612d18cfcf3f90800dca79f961e3ed97f9574f3535194469187fd",
+            "bytes": 968
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_news_tts",
+          "model": "id_ID-news_tts-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "is",
+      "name": "Íslenska",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.isen.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0248937c-889b-4f94-bd01-b01453ef07a4.bin",
+            "sha256": "0655d05ccaf3cd2a01f910ef542455b7b14e66d96f6c95889079b9ca1ee168cf",
+            "bytes": 3951884
+          },
+          {
+            "name": "model.isen.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/7f963727-dae3-4004-91b0-6405a29ca2f0.bin",
+            "sha256": "d2c285755d37f710458f1a49db5391a123e4e41ca7bd9829dd87cc61e4907ee6",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.isen.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/4fa854b5-b9c3-4487-a430-e3237cd51059.spm",
+            "sha256": "5c69f0c81f6198f5615ac5aad9d89eb81a46ae8ea396a9e8e274a76409d35e13",
+            "bytes": 808315
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.enis.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f166d353-90b1-4ae7-adc7-c4fdc44744a5.bin",
+            "sha256": "4927d2bed702141b4ddd8a5e7034b27fb17312fdb7e3cc5f455ccf2e2f6670e0",
+            "bytes": 3837564
+          },
+          {
+            "name": "model.enis.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/6fc94b8f-3dfd-4c2c-8d11-df3d07e0cfba.bin",
+            "sha256": "459626236a49158aa555facd23e5f594e2f8416f4ebad32e0548af94c5b1ae0c",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.enis.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/8e36da15-fa26-4ae3-a661-e6f5f92e8ff4.spm",
+            "sha256": "61b2ea10edbe4cc61e36c833cacc2f55778ed9ca860cd382729060634d4b0adb",
+            "bytes": 809991
+          }
+        ],
+        "voice_salka": [
+          {
+            "name": "is_IS-salka-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-is_IS-salka-medium/resolve/ebaa7cda3a34ab1cb0d748b05e63c1c71a00fc34/is_IS-salka-medium.onnx",
+            "sha256": "215ed100f058f876eaf6ce1f83845bd14fa3497fd4a261d10079c69f2a59798e",
+            "bytes": 76495595
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-is_IS-salka-medium/resolve/ebaa7cda3a34ab1cb0d748b05e63c1c71a00fc34/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ],
+        "voice_bui": [
+          {
+            "name": "is_IS-bui-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-is_IS-bui-medium/resolve/cb53280ea64b94ae1ecbec1cb575f66979b04da7/is_IS-bui-medium.onnx",
+            "sha256": "f3bb6b8956952f04155ee80efab349ff89da9be7112d320bedd7e429f6099f1b",
+            "bytes": 76495595
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-is_IS-bui-medium/resolve/cb53280ea64b94ae1ecbec1cb575f66979b04da7/tokens.txt",
+            "sha256": "42d1a69ed2b91a51928a711aa228ed9f3dc021c6d359a3e9c4f37eb1d20f80bd",
+            "bytes": 763
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_salka",
+          "model": "is_IS-salka-medium.onnx",
+          "speaker": 0
+        },
+        {
+          "gender": "male",
+          "component": "voice_bui",
+          "model": "is_IS-bui-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "tr",
+      "name": "Türkçe",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.tren.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/0c8e7a90-9172-4987-aab2-ed027e0ff3aa.bin",
+            "sha256": "d3374ab5267a73ee1aa1d926a298bd349426835f40856991ee959bc5cd4f9fce",
+            "bytes": 4662492
+          },
+          {
+            "name": "model.tren.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/553d0a23-6940-49f5-8b2e-155b08897db7.bin",
+            "sha256": "bd18594ac5a7f1d9997e7ea5bd80272082219cf8b1ce604766e4f207eb86abbf",
+            "bytes": 17140836
+          },
+          {
+            "name": "vocab.tren.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/b99302c1-af69-4781-930f-d8dec82b8ec9.spm",
+            "sha256": "ed328e589a3ccd70fd3ce7773fc3c01d8b7b18c687464cacf17fd40a8c0daadd",
+            "bytes": 811353
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.entr.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ed96fb89-d560-415b-9391-e5dc8edd13fa.bin",
+            "sha256": "3aba0be842bd4c192659c781e6fdce8eb9b2b1fff29a40d22f75da369d59f46f",
+            "bytes": 3261300
+          },
+          {
+            "name": "model.entr.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/f48948a5-06b1-465b-a0dc-ea1a1a52323d.bin",
+            "sha256": "ea3cd4ee09de190df265c78d84260e277a9a8a3ddff05eb55d72afe7fc0fdbf4",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.entr.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/462a6fc1-0f2d-4b61-ae3f-147bd9f9d588.spm",
+            "sha256": "a220363d60391f7ce3df8ec9785424dbc00c24d5786d1a4308cf8ca3ed3385c2",
+            "bytes": 798793
+          }
+        ],
+        "voice_dfki": [
+          {
+            "name": "tr_TR-dfki-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-tr_TR-dfki-medium/resolve/a802000f81ce62c67b49ea3dbfcc185e8c352b7f/tr_TR-dfki-medium.onnx",
+            "sha256": "35c924643ba76043184b4b685b468ef8e06492d1c6eb029fbe12cac63b56ff82",
+            "bytes": 63201422
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-tr_TR-dfki-medium/resolve/a802000f81ce62c67b49ea3dbfcc185e8c352b7f/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "male",
+          "component": "voice_dfki",
+          "model": "tr_TR-dfki-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    },
+    {
+      "lang": "vi",
+      "name": "Tiếng Việt",
+      "version": 1,
+      "recognizer": "none",
+      "components": {
+        "mt_to_en": [
+          {
+            "name": "lex.50.50.vien.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/32d8a39d-acdd-4511-926e-b106875ae125.bin",
+            "sha256": "3a071ed3d982f6eb6ee116b84067bf70041e4229e43ea65ecb6d7c2796e8851b",
+            "bytes": 3910184
+          },
+          {
+            "name": "model.vien.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/ac5d5553-78cd-4b5a-846a-a51c07f148e3.bin",
+            "sha256": "de4bf2b9ffb4d910e32720ec3a43655fb6f4062ce5219332f824fc1bdca7a5f4",
+            "bytes": 17141051
+          },
+          {
+            "name": "vocab.vien.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/e182522d-4844-453c-81ba-7360522f7c1d.spm",
+            "sha256": "cb152765d1e71ea3cf96fdb339c764b7201be7b9ab32e20cfebcf16a20fc0939",
+            "bytes": 757250
+          }
+        ],
+        "mt_from_en": [
+          {
+            "name": "lex.50.50.envi.s2t.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192836--32f34bd8-c481-4c26-aad9-eeddaac9cd79--cd40019d-37ce-4a14-8f11-ccddc804e7a2.bin",
+            "sha256": "18116817fcd3d24dcdfd97cb57e9e60472800dae3b8a007f6f36d61d645f699c",
+            "bytes": 4597684
+          },
+          {
+            "name": "model.envi.intgemm.alphas.bin",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192834--e5c737d0-a39d-4bb8-8832-2bcc5ef45e5c--991fc4d6-87c3-476d-b879-ddeff0b6cae0.bin",
+            "sha256": "04fa6044593a404c2aa02b3096f203880852df6f8f41e5eb966ed9f2b4366737",
+            "bytes": 31561787
+          },
+          {
+            "name": "vocab.envi.spm",
+            "url": "https://firefox-settings-attachments.cdn.mozilla.net/main-workspace/translations-models/20260522192839--8cf85580-732e-484a-8b75-7417bbef3c69--a5f5c4c0-3c8f-452d-ba95-68948247d1a4.spm",
+            "sha256": "76daa9a49e393e50c865c889290e4dc36e9453e5e1ec9df7b9f3bc39ea782537",
+            "bytes": 785200
+          }
+        ],
+        "voice_vais1000": [
+          {
+            "name": "vi_VN-vais1000-medium.onnx",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/vi_VN-vais1000-medium.onnx",
+            "sha256": "7264e130a2f2e62c2dd586e3790ba054b669f9f72a2bdb2c0d60207136611576",
+            "bytes": 63201425
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/vits-piper-vi_VN-vais1000-medium/resolve/3d92898cf942406c23330da466a831d3d923c2a2/tokens.txt",
+            "sha256": "87c8ef66eae5473ed0cc0366b3964c736ca6c5f676c979522ea31234e47430b9",
+            "bytes": 921
+          }
+        ]
+      },
+      "voices": [
+        {
+          "gender": "female",
+          "component": "voice_vais1000",
+          "model": "vi_VN-vais1000-medium.onnx",
+          "speaker": 0
+        }
+      ]
+    }
+  ],
+  "shared": [
+    {
+      "lang": "parakeet-v3",
+      "name": "Speech recognition (Parakeet, 25 languages)",
+      "version": 1,
+      "components": {
+        "asr": [
+          {
+            "name": "encoder.int8.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/encoder.int8.onnx",
+            "sha256": "1afbe69c1ffdabee94755f42e4daf1d93549131a3da11356bda84fcef0f2c479",
+            "bytes": 652282294
+          },
+          {
+            "name": "decoder.int8.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/decoder.int8.onnx",
+            "sha256": "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
+            "bytes": 11845274
+          },
+          {
+            "name": "joiner.int8.onnx",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/joiner.int8.onnx",
+            "sha256": "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
+            "bytes": 6355277
+          },
+          {
+            "name": "tokens.txt",
+            "url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/ed5d745623472f97cfc2e6c2916ee248798fc5a8/tokens.txt",
+            "sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+            "bytes": 93939
+          }
+        ]
+      }
     }
   ]
 }

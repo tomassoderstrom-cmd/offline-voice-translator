@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,6 +70,7 @@ import app.voicetranslator.ui.languages.LanguageDialog
 import app.voicetranslator.ui.languages.failureText
 import app.voicetranslator.ui.languages.rememberInstall
 import app.voicetranslator.ui.languages.megabytes
+import app.voicetranslator.pipeline.AsrFiles
 import app.voicetranslator.pipeline.ConversationState
 import app.voicetranslator.pipeline.Notice
 import app.voicetranslator.pipeline.PackUnavailableException
@@ -81,7 +83,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** What each half says, in that person's own language. */
-private class SideText(
+internal class SideText(
     val speak: String,
     /** The Speak button while this person talks: translate now, without waiting for a pause. */
     val translate: String,
@@ -93,9 +95,16 @@ private class SideText(
     val idle: String,
     /** First-use instructions; the argument is the other person's language, named in this one. */
     val howTo: (String) -> String,
+    // For a language without speech recognition, whose speaker types (null: the English text).
+    val write: String? = null,
+    val send: String? = null,
+    val idleWrite: String? = null,
+    val howToWrite: ((String) -> String)? = null,
 )
 
-private val sideTexts = mapOf(
+private val sideTexts: Map<String, SideText> get() = firstSideTexts + moreSideTexts
+
+private val firstSideTexts = mapOf(
     "en" to SideText(
         speak = "Speak", translate = "Translate", listening = "Listening… speak English",
         othersTurn = "The other person is speaking", translating = "Translating…", speaking = "Playing the translation",
@@ -105,6 +114,12 @@ private val sideTexts = mapOf(
                 "1. Tap Speak and talk.\n" +
                 "2. Pause, or tap Translate, and the phone says it in $other.\n" +
                 "3. The other person answers. No need to tap: the phone listens to them next."
+        },
+        write = "Write", send = "Send", idleWrite = "Tap Write to start",
+        howToWrite = { other ->
+            "1. Tap Write and type what you want to say.\n" +
+                "2. Tap Send, and the phone says it in $other.\n" +
+                "3. The other person's answer appears here, in English."
         },
     ),
     "es" to SideText(
@@ -182,12 +197,16 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     val app = context.applicationContext as TranslatorApp
     val pipeline = app.conversation
     val state by pipeline.state.collectAsStateWithLifecycle()
-    val gender by app.settings.voiceGender.collectAsStateWithLifecycle()
+    val myVoice by app.settings.myVoice.collectAsStateWithLifecycle()
+    val otherVoice by app.settings.otherVoice.collectAsStateWithLifecycle()
     val running = state.phase != Phase.OFF
     val scope = rememberCoroutineScope()
     var permissionDenied by remember { mutableStateOf(false) }
     var pendingSide by remember { mutableStateOf<Side?>(null) }
     var lowMemorySide by remember { mutableStateOf<Side?>(null) }
+    /** Whose typing box is open, if any. */
+    var writing by remember { mutableStateOf<Side?>(null) }
+    var pendingTyped by remember { mutableStateOf<Pair<Side, String>?>(null) }
     var showHistory by remember { mutableStateOf(false) }
     /** Whose language is being chosen, if any. */
     var choosingLanguage by remember { mutableStateOf<Side?>(null) }
@@ -201,11 +220,11 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
     var checks by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { checks++ }
     val autoDetect by app.settings.autoDetect.collectAsStateWithLifecycle()
-    LaunchedEffect(checks, gender, autoDetect, state.notice, languages) {
+    LaunchedEffect(checks, myVoice, otherVoice, autoDetect, state.notice, languages) {
         missing = withContext(Dispatchers.IO) {
             findMissingPack(
                 app.packManager.packsDir, app.packManager.installedPacks,
-                listOf(near, far), gender, detection = autoDetect,
+                listOf(near, far), setOf(myVoice, otherVoice), detection = autoDetect,
             )
         }
     }
@@ -230,6 +249,25 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
         val side = pendingSide
         pendingSide = null
         if (granted && side != null) pipeline.tap(side)
+        val typed = pendingTyped
+        pendingTyped = null
+        if (granted && typed != null) pipeline.type(typed.first, typed.second)
+    }
+
+    // Which languages the mic can hear; a language without a recognizer is typed (read from pack.json).
+    val canHear = remember(languages, checks) { languages.mapValues { (_, l) -> AsrFiles.canHear(app.packManager.packsDir, l) } }
+
+    /** Typed text starts the conversation, which then listens for the answer, so it needs the mic too. */
+    fun type(side: Side, text: String) {
+        val needsMic = canHear.values.any { it }
+        if (pipeline.isRunning || !needsMic ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
+            pipeline.type(side, text)
+        } else {
+            pendingTyped = side to text
+            askPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     fun start(side: Side) {
@@ -272,7 +310,10 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         // rotate(180f) turns drawing and touch together, so the top half works upside down.
-        SideHalf(Side.FAR, far, near, state, onSpeak = { onSpeak(Side.FAR) }, Modifier.weight(1f).rotate(180f))
+        SideHalf(
+            Side.FAR, far, near, state, canHear.getValue(Side.FAR),
+            onSpeak = { onSpeak(Side.FAR) }, onWrite = { writing = Side.FAR }, Modifier.weight(1f).rotate(180f),
+        )
         MiddleBar(
             state = state,
             permissionDenied = permissionDenied,
@@ -287,7 +328,10 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
             },
             onDemo = { scope.launch { runDemoConversation(app) } },
         )
-        SideHalf(Side.NEAR, near, far, state, onSpeak = { onSpeak(Side.NEAR) }, Modifier.weight(1f))
+        SideHalf(
+            Side.NEAR, near, far, state, canHear.getValue(Side.NEAR),
+            onSpeak = { onSpeak(Side.NEAR) }, onWrite = { writing = Side.NEAR }, Modifier.weight(1f),
+        )
     }
 
     lowMemorySide?.let { side ->
@@ -303,6 +347,10 @@ fun ConversationScreen(onOpenLanguages: () -> Unit) {
             confirmButton = { TextButton(onClick = { lowMemorySide = null; start(side) }) { Text("Start anyway") } },
             dismissButton = { TextButton(onClick = { lowMemorySide = null }) { Text("Cancel") } },
         )
+    }
+    writing?.let { side ->
+        // A dialog is its own window and is never upside down: the person turns the phone to type.
+        WriteDialog(languages.getValue(side), onSend = { type(side, it); writing = null }, onClose = { writing = null })
     }
     if (showHistory) {
         HistoryDialog(state, langOf = pipeline::lang, onClear = pipeline::clearHistory, onClose = { showHistory = false })
@@ -399,13 +447,28 @@ private fun SetupCard(langs: List<String>, onOpenLanguages: () -> Unit, onChoose
 
 /** One person's half: the conversation in their language, newest at the bottom, and their Speak button. */
 @Composable
-private fun SideHalf(side: Side, lang: String, otherLang: String, state: ConversationState, onSpeak: () -> Unit, modifier: Modifier) {
+private fun SideHalf(
+    side: Side,
+    lang: String,
+    otherLang: String,
+    state: ConversationState,
+    /** False: this person types (no speech recognition for their language). */
+    canHear: Boolean,
+    onSpeak: () -> Unit,
+    onWrite: () -> Unit,
+    modifier: Modifier,
+) {
     val text = sideTexts[lang] ?: sideTexts.getValue("en")
+    val english = sideTexts.getValue("en")
     val mine = state.listeningTo == side
     val status = when (state.phase) {
-        Phase.OFF -> text.idle
+        Phase.OFF -> if (canHear) text.idle else text.idleWrite ?: english.idleWrite!!
         Phase.LOADING -> text.loading
-        Phase.LISTENING -> if (mine) text.listening else text.othersTurn
+        Phase.LISTENING -> when {
+            mine -> text.listening
+            !canHear -> text.idleWrite ?: english.idleWrite!!
+            else -> text.othersTurn
+        }
         Phase.TRANSLATING -> text.translating
         Phase.SPEAKING -> text.speaking
     }
@@ -428,8 +491,9 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
         Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         if (lines.isEmpty() && state.phase == Phase.OFF) {
             // First use: say how it works, in this person's language.
+            val otherName = languageName(otherLang, inLang = lang, capitalized = false)
             Text(
-                text.howTo(languageName(otherLang, inLang = lang, capitalized = false)),
+                if (canHear) text.howTo(otherName) else (text.howToWrite ?: english.howToWrite!!)(otherName),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp),
             )
@@ -441,7 +505,7 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Button(
-                onClick = onSpeak,
+                onClick = if (canHear) onSpeak else onWrite,
                 shape = CircleShape,
                 modifier = Modifier.size(96.dp),
                 contentPadding = PaddingValues(4.dp),
@@ -452,6 +516,7 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
                 ),
             ) {
                 val label = when {
+                    !canHear -> text.write ?: english.write!!
                     // Words are coming in: pressing now translates them without waiting for a pause.
                     listening && state.partial.isNotBlank() -> text.translate
                     listening -> "●"
@@ -464,6 +529,30 @@ private fun SideHalf(side: Side, lang: String, otherLang: String, state: Convers
 }
 
 private data class Line(val text: String, val own: Boolean, val live: Boolean)
+
+/** A box to type a sentence in [lang], for a person whose language the app cannot hear. */
+@Composable
+private fun WriteDialog(lang: String, onSend: (String) -> Unit, onClose: () -> Unit) {
+    val text = sideTexts[lang] ?: sideTexts.getValue("en")
+    val english = sideTexts.getValue("en")
+    var typed by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(languageName(lang)) },
+        text = {
+            OutlinedTextField(
+                value = typed,
+                onValueChange = { typed = it },
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSend(typed) }, enabled = typed.isNotBlank()) { Text(text.send ?: english.send!!) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("✕") } },
+    )
+}
 
 @Composable
 private fun LineText(line: Line) {

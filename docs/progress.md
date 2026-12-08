@@ -1,5 +1,52 @@
 # Progress
 
+## M8: 23 more languages, typing, a voice per person (2026-12-08)
+
+**What was done**
+- **Shared Parakeet model.** `catalog.json` has a `"shared"` list; a pack names what it uses in
+  `"needs"`. The worker installs a missing or older shared model before the pack itself, with
+  one progress bar for both, and the same checksum and temp-folder rules. Deleting the last
+  language that needs it deletes it too. Two Parakeet languages share one loaded recognizer, so
+  Swedish with Italian costs no extra memory for recognition.
+- **Swedish v2** no longer carries Parakeet itself. On a phone that has Swedish v1, the update
+  copies the model from the old Swedish folder (matching checksums) instead of downloading
+  670 MB again, then downloads only what changed.
+- **15 spoken languages** through Parakeet: cs da el fi hu it lt lv nl pl pt ro sk sl uk.
+- **8 typed languages** (no offline recognizer): ar ca fa hi id is tr vi. Their half shows a
+  Write button; typed text is translated and spoken to the other person, and the microphone
+  only listens for the side that can be heard. The Add language list marks them "typed, not
+  spoken".
+- **A voice per person.** Settings has "My voice" and "The other person's voice"; each picks
+  female or male for the words that person says. A language with one voice uses it for both.
+- Screen texts for every new language (in `MoreSideTexts.kt`, written by Claude, not checked
+  by native speakers).
+- Voices, licenses and measured genders: `docs/models.md`, "More languages".
+- Tests: shared model install, reuse from another pack, and deletion; a pack needing a missing
+  shared model is refused; typed sentences start and join a conversation; each side speaks
+  with its own voice; one-voice fallback. All tests pass and `assembleDebug` builds.
+
+**Tested on the phone (Xiaomi 11T)**
+- Svenska showed Update. Tapping it installed `parakeet-v3` and Swedish v2 in 5 seconds with
+  nothing downloaded: the model and the unchanged translation and voice files were copied from
+  the old Swedish folder. Swedish keeps showing 842 MB (its share of Parakeet included).
+- Speak then loaded `parakeet-v3-v1-asr` from the shared folder (4.4 s) and both Swedish
+  translation models.
+
+**Not tested on the phone yet**
+- None of the 23 new languages has been downloaded or heard on a real device.
+- Voices to check by ear (pitch between male and female): `cs jirka`, `it riccardo`,
+  `nl nathalie`, `pt faber`, `is bui`.
+
+**How to test**
+1. `./gradlew installDebug`. Languages shows Svenska with an update: it should take seconds
+   (copy), not a 670 MB download. Then add Italiano: only about 165 MB downloads.
+2. Pick Svenska ↔ Italiano and talk: both sides are recognized after each sentence.
+3. Add Türkçe and pick it for the other person: their half has a Write button; typed Turkish
+   is spoken in Swedish, and Swedish speech is spoken in Turkish.
+4. Settings: set My voice to Male and The other person's voice to Female, and check each side.
+5. Delete Svenska and Italiano: the Parakeet folder is removed with the last one
+   (`adb shell run-as app.voicetranslator ls files/packs`).
+
 ## M8: Any language pair (2026-12-08)
 
 **Tested on the phone (Xiaomi 11T)**
@@ -52,7 +99,7 @@ sentence the detector can't place now stays in the language the app was listenin
 translated. Detection still moves a sentence to the other person when it names their language.
 The cost: speech in a third language (a TV, a passer-by) is translated as if it were one of the
 two. Test: `ListenerTest.aSentenceTheDetectorCannotPlaceStaysWithTheExpectedLanguage`.
-Not yet re-tested with real voices on the phone.
+Tested by Tomas on the phone with real voices (2026-12-08): works.
 
 **Not done yet:** the owner's own texts (Stop, History, notices, the setup card) are still in
 English whatever the owner speaks.

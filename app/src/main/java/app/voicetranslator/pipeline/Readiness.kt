@@ -17,7 +17,8 @@ fun findMissingPack(
     packsDir: File,
     installed: InstalledPacks,
     langs: List<String>,
-    gender: Gender,
+    /** The voices in use (each person's); a language with one voice uses it for both. */
+    genders: Collection<Gender>,
     /** Automatic language detection is on, so its model (English pack, M7) is needed too. */
     detection: Boolean = false,
 ): PackUnavailableException? =
@@ -27,8 +28,9 @@ fun findMissingPack(
             throw PackUnavailableException(PackUnavailableException.Reason.PACK_OUTDATED, HUB_LANGUAGE)
         }
         for (lang in langs) {
-            AsrFiles.resolve(packsDir, installed, lang)
-            VoiceFiles.resolve(packsDir, installed, lang, gender)
+            // A language whose speaker types has no recognizer to check.
+            if (AsrFiles.canHear(packsDir, lang)) AsrFiles.resolve(packsDir, installed, lang)
+            for (gender in genders) VoiceFiles.resolve(packsDir, installed, lang, gender)
         }
         for (from in langs) for (to in langs) if (from != to) TranslationFiles.route(packsDir, installed, from, to)
         null

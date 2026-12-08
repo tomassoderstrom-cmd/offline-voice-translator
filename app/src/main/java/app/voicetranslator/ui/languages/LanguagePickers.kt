@@ -73,7 +73,7 @@ fun AddLanguageDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
                         items(addable, key = { it.lang }) { pack ->
                             ListItem(
                                 headlineContent = { Text(pack.name) },
-                                supportingContent = { Text("Download ${megabytes(pack.downloadBytes)}") },
+                                supportingContent = { Text(downloadLine(pack)) },
                                 modifier = Modifier.clickable { onPick(pack.lang) },
                             )
                         }
@@ -109,9 +109,11 @@ fun LanguageDialog(
                 items(installed, key = { it.lang }) { pack ->
                     ListItem(
                         headlineContent = { Text(pack.name) },
-                        supportingContent = if (pack.lang == otherSide) {
-                            { Text("The other person's language. Choosing it swaps the two.") }
-                        } else null,
+                        supportingContent = when {
+                            pack.lang == otherSide -> { { Text("The other person's language. Choosing it swaps the two.") } }
+                            !pack.canHear -> { { Text(TYPED) } }
+                            else -> null
+                        },
                         leadingContent = { RadioButton(selected = pack.lang == current, onClick = null) },
                         modifier = Modifier.clickable { onChoose(pack.lang, false) },
                     )
@@ -133,7 +135,7 @@ fun LanguageDialog(
                         items(addable, key = { "add-" + it.lang }) { pack ->
                             ListItem(
                                 headlineContent = { Text(pack.name) },
-                                supportingContent = { Text("Download ${megabytes(pack.downloadBytes)}") },
+                                supportingContent = { Text(downloadLine(pack)) },
                                 leadingContent = { RadioButton(selected = pack.lang == current, onClick = null) },
                                 modifier = Modifier.clickable { onChoose(pack.lang, true) },
                             )
@@ -147,13 +149,20 @@ fun LanguageDialog(
     )
 }
 
+/** For languages the app can't hear yet: their speaker types instead. */
+private const val TYPED = "Typed: the app can't hear this language yet, so its speaker types"
+
+private fun downloadLine(pack: PackState) =
+    "Download ${megabytes(pack.downloadBytes)}" + if (pack.canHear) "" else " · typed, not spoken"
+
 @Composable
 private fun Loading() = Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 
 @Composable
 private fun MoreLanguagesNote() = Text(
-    "More languages will come once there is offline speech recognition for them. In some, such as Swedish, " +
-        "the words appear after each sentence rather than while the person speaks.",
+    "In some languages, such as Swedish, the words appear after each sentence rather than while the person " +
+        "speaks. Languages marked typed have no offline speech recognition yet: that person types, and the " +
+        "phone speaks their words aloud.",
     style = MaterialTheme.typography.bodySmall,
     modifier = Modifier.padding(top = 12.dp),
 )

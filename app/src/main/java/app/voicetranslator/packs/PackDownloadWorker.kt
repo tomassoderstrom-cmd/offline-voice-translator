@@ -27,14 +27,18 @@ class PackDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val lang = inputData.getString(KEY_LANG) ?: return Result.failure()
         val manager = (applicationContext as TranslatorApp).packManager
-        val pack = manager.cachedCatalog()?.pack(lang)
-            ?: return Result.failure(error(ERROR_CATALOG))
+        val catalog = manager.cachedCatalog() ?: return Result.failure(error(ERROR_CATALOG))
+        val pack = catalog.pack(lang) ?: return Result.failure(error(ERROR_CATALOG))
+        // Shared models it needs (Parakeet) first, then the pack, as one download for the user.
+        val installedVersions = manager.installedPacks.read().associate { it.lang to it.version }
+        val steps = catalog.sharedToInstall(pack, installedVersions) + pack
+        val grandTotal = steps.sumOf { it.totalBytes }
 
         // Android 12+ only allows this while the app is visible. A retry that starts in the
         // background runs as normal background work instead: no notification, and the system
         // may pause it, but the installer resumes where it stopped.
         val inForeground = try {
-            setForeground(foregroundInfo(pack.name, 0, pack.totalBytes))
+            setForeground(foregroundInfo(pack.name, 0, grandTotal))
             true
         } catch (e: IllegalStateException) {
             Log.i(TAG, "downloading ${pack.lang} without a notification: ${e.message}")
@@ -44,22 +48,28 @@ class PackDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         return withContext(Dispatchers.IO) {
             var lastUpdate = 0L
             try {
-                manager.installer.install(
-                    pack,
-                    onProgress = { done, total ->
-                        val now = SystemClock.elapsedRealtime()
-                        if (now - lastUpdate >= 500 || done == total) {
-                            lastUpdate = now
-                            // Called from the IO thread; these WorkManager calls are quick.
-                            runBlocking {
-                                setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
-                                if (inForeground) setForeground(foregroundInfo(pack.name, done, total))
+                var before = 0L // bytes of the steps already done
+                for (step in steps) {
+                    manager.installer.install(
+                        step,
+                        onProgress = { stepDone, _ ->
+                            val done = before + stepDone
+                            val total = grandTotal
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastUpdate >= 500 || done == total) {
+                                lastUpdate = now
+                                // Called from the IO thread; these WorkManager calls are quick.
+                                runBlocking {
+                                    setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
+                                    if (inForeground) setForeground(foregroundInfo(pack.name, done, total))
+                                }
                             }
-                        }
-                    },
-                    isStopped = { isStopped },
-                )
-                Log.i(TAG, "installed ${pack.lang} v${pack.version}")
+                        },
+                        isStopped = { isStopped },
+                    )
+                    before += step.totalBytes
+                    Log.i(TAG, "installed ${step.lang} v${step.version}")
+                }
                 Result.success()
             } catch (e: NotEnoughStorageException) {
                 Log.w(TAG, "install ${pack.lang}: ${e.message}")

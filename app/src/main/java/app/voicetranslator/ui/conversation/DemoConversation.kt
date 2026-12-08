@@ -52,11 +52,10 @@ private fun script(near: String, far: String): List<Pair<Side, String>> =
 suspend fun runDemoConversation(app: TranslatorApp): String? {
     val pipeline = app.conversation
     val rate = app.mic.sampleRate
-    val gender = app.settings.voiceGender.value
     val script = script(pipeline.lang(Side.NEAR), pipeline.lang(Side.FAR))
     val voices = try {
         script.map { (side, text) ->
-            val (samples, voiceRate) = app.speaker.render(text, pipeline.lang(side), gender)
+            val (samples, voiceRate) = app.speaker.render(text, pipeline.lang(side), if (side == Side.NEAR) app.settings.myVoice.value else app.settings.otherVoice.value)
             side to resampleLinear(samples, voiceRate, rate)
         }
     } catch (e: PackUnavailableException) {

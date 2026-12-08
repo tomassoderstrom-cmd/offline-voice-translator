@@ -68,6 +68,17 @@ Each component is a list of individual files, not an archive, so every file has 
 
 A file may also carry `"mirrors": ["https://...", ...]`: backup copies of the same file, tried in order when the main `url` is down, cuts off or serves the wrong bytes. Every copy must match the same sha256. (Added after M6; a GitHub Releases mirror is planned.)
 
+*Shared models and typed languages (decided 2026-12-08):*
+- A catalog may also have a `"shared"` list: models several packs use, in the same format as a
+  pack. A pack lists the ones it uses in `"needs"`. The first language that needs a shared model
+  downloads it (same checks, same temp folder → rename); deleting the last language that needs
+  it deletes it too. The Parakeet recognizer (670 MB, 25 European languages) is the only one so
+  far, so Swedish, Italian, Dutch and the other Parakeet languages download it once.
+- `"recognizer"` says how a pack hears: `"streaming"` (default), `"per_sentence"` (Parakeet) or
+  `"none"`. A `"none"` language has translation and a voice but no offline recognizer: its
+  speaker types (a Write button on their half) and the other person still hears it spoken.
+- A pack may have one voice; it is then used for both the female and the male setting.
+
 The app looks for the catalog at the GitHub raw URL, then jsDelivr (the same repository file through another network), then the copy saved on the phone, then a copy built into the APK at build time. When copies differ, the one with the highest pack versions wins.
 
 Install steps: download each file with progress shown into a temp folder, check its sha256, then move the folder into place as one step and write `installed.json`. Delete means removing the language folder and updating `installed.json`. English can't be deleted.
@@ -91,7 +102,7 @@ Each milestone ends with something to test on a real phone. Don't start the next
 
 ### M2 — Text-to-speech
 - sherpa-onnx AAR dependency, Piper voice loaded from the installed pack.
-- Female or male voice, chosen with one switch in Settings that applies to every language. Each pack includes both voices, so switching works offline (pulled forward from M6).
+- Female or male voice, chosen with one switch in Settings that applies to every language. Each pack includes both voices, so switching works offline (pulled forward from M6). *Changed 2026-12-08:* each person picks the voice that speaks their own words ("My voice" and "The other person's voice").
 - **Done when:** a test screen speaks typed text in English and in Spanish, in both the female and the male voice.
 
 ### M3 — Translation
@@ -135,6 +146,10 @@ Why: the app assumes the other person speaks next. When the same person carries 
   added 2026-12-08). Swedish has no streaming recognizer, so it uses the Risks fallback: Parakeet, run once
   after each sentence (spike and choice in `docs/models.md`, added 2026-12-08). Turkish has no
   recognizer good enough yet.
+- 2026-12-08: 15 more spoken languages through the shared Parakeet model (cs da el fi hu it lt
+  lv nl pl pt ro sk sl uk) and 8 typed languages (ar ca fa hi id is tr vi), all in the Add
+  language list. Not on the list: Serbian (its only voice is Sorbian), Bulgarian and Estonian
+  (no voice).
 - Release APK on GitHub Releases (also a mirror for pack files, see Language pack format).
 
 ## 4. Risks

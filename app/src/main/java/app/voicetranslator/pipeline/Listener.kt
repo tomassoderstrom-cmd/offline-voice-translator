@@ -289,9 +289,15 @@ class Listener(
     override suspend fun keepOnly(langs: Set<String>) = mutex.withLock {
         withContext(dispatcher) {
             val gone = engines.keys.filter { it !in langs }
-            gone.forEach { engines.remove(it)?.engine?.close() }
+            gone.forEach(::release)
             if (gone.isNotEmpty()) log("asr freed $gone")
         }
+    }
+
+    /** Forgets [lang]'s engine, closing it unless another language still uses it. */
+    private fun release(lang: String) {
+        val gone = engines.remove(lang) ?: return
+        if (engines.values.none { it === gone }) gone.engine.close()
     }
 
     /** Loads [lang]'s model now, so the first words are not delayed by it. */
@@ -302,7 +308,13 @@ class Listener(
 
     private fun engineFor(files: AsrFiles): AsrEngine {
         engines[files.lang]?.let { if (it.key == files.key) return it.engine }
-        engines.remove(files.lang)?.engine?.close()
+        release(files.lang)
+        // Another language on the same shared model (two Parakeet languages): use its copy, about 1 GB saved.
+        engines.values.firstOrNull { it.key == files.key }?.let { same ->
+            engines[files.lang] = same
+            log("asr shares ${files.key} with ${engines.filterValues { it === same }.keys - files.lang}")
+            return same.engine
+        }
         val t = clock()
         val engine = createEngine(files)
         engines[files.lang] = Loaded(files.key, engine)

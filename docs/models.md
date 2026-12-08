@@ -163,7 +163,10 @@ The sherpa-onnx AAR is not on Maven Central, so it goes in the project as a down
 | Shared (in the English pack) | espeak-ng data, Silero VAD | 9.7 |
 | German (M8) | recognition + 2 translation models + 2 voices | 271 |
 | French (M8) | recognition + 2 translation models + 1 two-speaker voice | 222 |
-| Swedish (M8) | per-sentence recognition (Parakeet, 670 MB) + 2 translation models + 2 voices | 842 |
+| Swedish (M8, v1) | per-sentence recognition (Parakeet, 670 MB) + 2 translation models + 2 voices | 842 |
+| Shared Parakeet model (2026-12-08) | recognition for every Parakeet language, downloaded once | 671 |
+| Swedish (v2) and 15 other Parakeet languages | 2 translation models + 1 or 2 voices, plus Parakeet once | 106-200 |
+| 8 typed languages | 2 translation models + 1 or 2 voices | 106-226 |
 
 The English pack is 311 MB since M7 added language identification (103 MB).
 
@@ -187,6 +190,52 @@ uses Parakeet, which runs once after each pause (spike and checksums below).
 - Voices: `sv_SE-lisa-medium` (female) and `sv_SE-nst-medium` (male). Neither model card says
   which gender it is, so the pitch was measured on a synthesized sentence: lisa about 190 Hz,
   nst about 77 Hz.
+
+### More languages (2026-12-08)
+
+All built by `tools/make_catalog.py` (every file's URL, size and sha256 is in `catalog.json`).
+Translation is Mozilla's newest released version in each direction.
+- **Shared Parakeet model** (`"shared"` list, id `parakeet-v3`): the same four files Swedish v1
+  carried in its own pack. Swedish v2 lists it in `"needs"` and has no recognizer of its own. A
+  phone with Swedish v1 copies the model from the old Swedish folder instead of downloading it
+  again (the files' checksums match).
+- **Spoken, heard by Parakeet:** cs da el fi hu it lt lv nl pl pt ro sk sl uk.
+- **Typed (`"recognizer": "none"`):** ar ca fa hi id is tr vi. Translation and voice only.
+- **Left out:** Serbian (Piper's only "sr" voice speaks Sorbian), Bulgarian and Estonian (no
+  Piper voice), and languages with no Mozilla model.
+
+Voices, with gender. Piper's model cards rarely state the gender, so each voice said a sentence
+in its language and its median pitch was measured (`tools/pitch_all.py` in the scratch notes;
+male below about 145 Hz, female above about 170 Hz). Voices between those keep the gender of the
+speaker's name and are marked *check by ear*.
+
+| Lang | Female | Male |
+|---|---|---|
+| cs | (none) | `cs_CZ-jirka-medium` (158 Hz, *check by ear*) |
+| da | (none) | `da_DK-talesyntese-medium` (114 Hz) |
+| el | `el_GR-rapunzelina-low` (198 Hz) | (none) |
+| fi | (none) | `fi_FI-harri-medium` (103 Hz) |
+| hu | `hu_HU-anna-medium` (181 Hz) | `hu_HU-imre-medium` (114 Hz) |
+| it | `it_IT-paola-medium` (208 Hz) | `it_IT-riccardo-x_low` (155 Hz, *check by ear*) |
+| lt | `lt_LT-reginute1-medium` (168 Hz) | (none) |
+| lv | (none) | `lv_LV-aivars-medium` (117 Hz) |
+| nl | `nl_BE-nathalie-medium` (153 Hz, *check by ear*) | `nl_BE-rdh-medium` (112 Hz) |
+| pl | `pl_PL-gosia-medium` (200 Hz) | `pl_PL-darkman-medium` (127 Hz) |
+| pt | (none) | `pt_BR-faber-medium` (168 Hz, *check by ear*) |
+| ro | (none) | `ro_RO-mihai-medium` (128 Hz) |
+| sk | `sk_SK-lili-medium` (195 Hz) | (none) |
+| sl | (none) | `sl_SI-artur-medium` (93 Hz) |
+| uk | `uk_UA-ukrainian_tts-medium` speaker 0, lada (277 Hz) | same file, speaker 1, mykyta (108 Hz) |
+| ar | (none) | `ar_JO-kareem-medium` (110 Hz) |
+| ca | `ca_ES-upc_ona-medium` (175 Hz) | `ca_ES-upc_pau-x_low` (90 Hz) |
+| fa | (none) | `fa_IR-amir-medium` (134 Hz) |
+| hi | `hi_IN-priyamvada-medium` (216 Hz) | `hi_IN-pratham-medium` (101 Hz) |
+| id | `id_ID-news_tts-medium` (256 Hz) | (none) |
+| is | `is_IS-salka-medium` (248 Hz) | `is_IS-bui-medium` (158 Hz, *check by ear*) |
+| tr | (none) | `tr_TR-dfki-medium` (112 Hz) |
+| vi | `vi_VN-vais1000-medium` (232 Hz) | (none) |
+
+A language with one voice uses it for both settings (the Settings screen says so).
 
 Why no Turkish: Mozilla has translation models and Piper has voices, but no recognizer is both
 fast and accurate enough (spike below).
@@ -346,7 +395,12 @@ Whisper tiny's encoder and decoder are listed above under Language identificatio
 | Voice `sv_SE-nst-medium` | CC0 dataset (NST, Språkbanken), trained from scratch by KBLab | |
 | Voice `sv_SE-lisa-medium` | Not stated | The model card only says it was fine-tuned from a Norwegian `talesyntese` voice; no dataset or license for Lisa's own recordings. The only other packaged Swedish voice (`nst`) is male. Accepted for now, like `sharvard`. |
 | Voice `es_ES-sharvard-medium` | CC BY 3.0 dataset (attribution required) | This package was fine-tuned from the English `lessac` voice, whose [dataset license](https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html) is research-only. Accepted for now (2026-12-07): every ready-made Spanish voice has this lineage. |
-
+| Parakeet as a shared model (2026-12-08) | CC BY 4.0 | Same files as Swedish v1, now used by 16 languages. |
+| Voices `cs jirka`, `da talesyntese`, `el rapunzelina`, `fi harri`, `hu anna`, `hu imre`, `it paola`, `lv aivars`, `nl nathalie`, `nl rdh`, `pl gosia`, `pl darkman`, `pt_BR faber`, `ro mihai`, `sk lili`, `uk ukrainian_tts`, `fa amir` | CC0 (dataset or model card) | From the rhasspy/piper-voices model cards. |
+| Voices `lt reginute1`, `sl artur`, `vi vais1000` | CC BY 4.0 (attribution required) | |
+| Voices `ca upc_ona`, `ca upc_pau` | CC BY-SA 3.0 ES (attribution required) | |
+| Voices `hi priyamvada`, `hi pratham`, `tr dfki` | CC BY-NC-SA (non-commercial) | Fine for this free app; would block a paid one. |
+| Voices `it riccardo` (M-AILABS), `ar kareem`, `is salka`, `is bui` (Talrómur), `id news_tts` | "See URL" on the model card | Datasets published for open use, but the card gives no license name; `id news_tts` links to an unrelated page. Accepted for now, like `sharvard`. |
 ### Voices not chosen
 
 - `de_DE-ramona`, `de_DE-eva_k`: M-AILABS dataset, whose license is only "see URL".
